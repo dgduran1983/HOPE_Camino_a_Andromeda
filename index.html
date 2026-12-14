@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HOPE: Camino a Andrómeda — Prototipo v0.1</title>
+  <title>HOPE: Camino a Andrómeda — Planeta Crion (1-1 a 1-3 + Aurelia)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -30,10 +30,10 @@
     }
     .controls-bar {
       margin-top: 10px;
-      font-size: 13px;
+      font-size: 12.5px;
       color: #8ab4d8;
       display: flex;
-      gap: 18px;
+      gap: 14px;
       flex-wrap: wrap;
       justify-content: center;
     }
@@ -56,60 +56,192 @@
   <div class="controls-bar">
     <span><span class="key">A / D</span> o <span class="key">◀ / ▶</span> Moverse</span>
     <span><span class="key">W</span> / <span class="key">▲</span> / <span class="key">Espacio</span> Saltar</span>
-    <span><span class="key">Shift</span> o <span class="key">K</span> Modo Orbe (embiste enemigos, esquiva carámbanos)</span>
-    <span><span class="key">R</span> Reiniciar</span>
+    <span><span class="key">Shift</span> o <span class="key">K</span> Modo Orbe</span>
+    <span><span class="key">1-4</span> Saltar a sector</span>
+    <span><span class="key">R</span> Reintentar</span>
   </div>
 
 <script>
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
-// --- CONFIGURACIÓN GENERAL ---
 const GRAVITY = 0.62;
 const FRICTION_NORMAL = 0.80;
-const FRICTION_ICE = 0.965; // Física resbaladiza para Planeta Crion
-const LEVEL_WIDTH = 3600;
+const FRICTION_ICE = 0.965;
 const LEVEL_HEIGHT = 540;
 
-// --- ENTRADAS ---
 const keys = {};
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
     e.preventDefault();
   }
-  if (e.code === 'KeyR') initGame();
+  if (e.code === 'KeyR') restartCurrentStage();
+  if (e.code === 'Digit1') loadStage(0, 0);
+  if (e.code === 'Digit2') loadStage(1, player ? player.score : 0);
+  if (e.code === 'Digit3') loadStage(2, player ? player.score : 0);
+  if (e.code === 'Digit4') loadStage(3, player ? player.score : 0);
 });
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
-  // Corte de salto variable al soltar tecla
-  if ((e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') && player.vy < -4) {
+  if ((e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') && player && player.vy < -4) {
     player.vy *= 0.55;
   }
 });
 
-// --- VARIABLES DEL JUEGO ---
-let player, platforms, enemies, boss, icicles, particles, stars, cameraX, gameState, messageTimer;
+// --- DEFINICIÓN DE SECTORES DEL MUNDO 1 (PLANETA CRION) ---
+// stageIndex: 0 = 1-1, 1 = 1-2, 2 = 1-3 (Puzle + Portal), 3 = 1-4 (Arena Aurelia)
+const STAGES = [
+  {
+    id: '1-1',
+    name: 'MUNDO 1-1: ENTRADA HELADA',
+    hint: 'LÚMEN: Cruza el hielo y alcanza el portal al final del sector.',
+    width: 2500,
+    spawn: { x: 80, y: 360 },
+    portal: { x: 2360, y: 380, w: 46, h: 80 },
+    platforms: [
+      { x: 0, y: 460, w: 620, h: 80, type: 'snow' },
+      { x: 240, y: 360, w: 120, h: 20, type: 'crystal' },
+      { x: 430, y: 290, w: 130, h: 20, type: 'crystal' },
+
+      { x: 710, y: 460, w: 680, h: 80, type: 'ice' },
+      { x: 860, y: 350, w: 150, h: 20, type: 'ice' },
+      { x: 1120, y: 290, w: 160, h: 20, type: 'crystal' },
+
+      { x: 1490, y: 430, w: 140, h: 22, type: 'crystal' },
+      { x: 1710, y: 370, w: 140, h: 22, type: 'crystal' },
+      { x: 1930, y: 460, w: 570, h: 80, type: 'ice' },
+      { x: 2080, y: 340, w: 160, h: 20, type: 'snow' }
+    ],
+    enemies: [
+      { x: 480, y: 428, w: 32, h: 32, vx: -2.0, minX: 360, maxX: 590, alive: true },
+      { x: 960, y: 428, w: 32, h: 32, vx: 2.4, minX: 730, maxX: 1350, alive: true },
+      { x: 1220, y: 428, w: 32, h: 32, vx: -2.4, minX: 730, maxX: 1350, alive: true },
+      { x: 2120, y: 428, w: 32, h: 32, vx: 2.6, minX: 1950, maxX: 2300, alive: true }
+    ],
+    switches: [],
+    hasBoss: false
+  },
+  {
+    id: '1-2',
+    name: 'MUNDO 1-2: CRESTAS GLACIARES',
+    hint: 'LÚMEN: Salta entre cristales y controla la inercia en las pistas de hielo.',
+    width: 2900,
+    spawn: { x: 80, y: 360 },
+    portal: { x: 2760, y: 340, w: 46, h: 80 },
+    platforms: [
+      { x: 0, y: 460, w: 420, h: 80, type: 'snow' },
+      { x: 510, y: 410, w: 130, h: 20, type: 'crystal' },
+      { x: 730, y: 350, w: 130, h: 20, type: 'crystal' },
+      { x: 950, y: 290, w: 140, h: 20, type: 'ice' },
+
+      // Gran pista de hielo inferior
+      { x: 1160, y: 470, w: 780, h: 70, type: 'ice' },
+      { x: 1320, y: 360, w: 140, h: 20, type: 'crystal' },
+      { x: 1560, y: 300, w: 150, h: 20, type: 'crystal' },
+
+      // Tramo final escalonado
+      { x: 2030, y: 440, w: 150, h: 22, type: 'snow' },
+      { x: 2260, y: 380, w: 150, h: 22, type: 'ice' },
+      { x: 2490, y: 420, w: 410, h: 120, type: 'snow' }
+    ],
+    enemies: [
+      { x: 980, y: 258, w: 32, h: 32, vx: 2.1, minX: 955, maxX: 1085, alive: true },
+      { x: 1260, y: 438, w: 32, h: 32, vx: 2.9, minX: 1180, maxX: 1910, alive: true },
+      { x: 1620, y: 438, w: 32, h: 32, vx: -3.0, minX: 1180, maxX: 1910, alive: true },
+      { x: 2300, y: 348, w: 32, h: 32, vx: 2.2, minX: 2265, maxX: 2405, alive: true },
+      { x: 2580, y: 388, w: 32, h: 32, vx: -2.6, minX: 2510, maxX: 2730, alive: true }
+    ],
+    switches: [],
+    hasBoss: false
+  },
+  {
+    id: '1-3',
+    name: 'MUNDO 1-3: CÁMARA DEL PUZLE',
+    hint: 'LÚMEN: Activa los 2 interruptores de cristal para abrir el portal a Aurelia.',
+    width: 2400,
+    spawn: { x: 80, y: 360 },
+    portal: { x: 2250, y: 380, w: 46, h: 80 },
+    platforms: [
+      { x: 0, y: 460, w: 650, h: 80, type: 'snow' },
+      // Plataforma superior izquierda con Interruptor 1
+      { x: 260, y: 330, w: 180, h: 20, type: 'crystal' },
+      { x: 480, y: 240, w: 150, h: 20, type: 'ice' },
+
+      // Puente de hielo central
+      { x: 750, y: 460, w: 660, h: 80, type: 'ice' },
+      { x: 930, y: 350, w: 150, h: 20, type: 'crystal' },
+      { x: 1160, y: 270, w: 160, h: 20, type: 'crystal' },
+
+      // Plataforma derecha con Interruptor 2 + Salida al portal
+      { x: 1510, y: 460, w: 890, h: 80, type: 'snow' },
+      { x: 1680, y: 340, w: 180, h: 20, type: 'ice' },
+      { x: 1920, y: 250, w: 160, h: 20, type: 'crystal' }
+    ],
+    enemies: [
+      { x: 420, y: 428, w: 32, h: 32, vx: -2.2, minX: 220, maxX: 620, alive: true },
+      { x: 960, y: 428, w: 32, h: 32, vx: 2.8, minX: 770, maxX: 1380, alive: true },
+      { x: 1240, y: 428, w: 32, h: 32, vx: -2.8, minX: 770, maxX: 1380, alive: true },
+      { x: 1760, y: 428, w: 32, h: 32, vx: 2.6, minX: 1540, maxX: 2150, alive: true }
+    ],
+    // 2 interruptores para el puzle corto del 1-3
+    switches: [
+      { id: 1, x: 540, y: 214, w: 28, h: 26, activated: false },
+      { id: 2, x: 1986, y: 224, w: 28, h: 26, activated: false }
+    ],
+    hasBoss: false
+  },
+  {
+    id: '1-4',
+    name: 'MUNDO 1-4: AURELIA, REINA DEL FRÍO',
+    hint: 'LÚMEN: Esquiva los carámbanos en Modo Orbe y pisa su núcleo superior.',
+    width: 960,
+    spawn: { x: 90, y: 360 },
+    portal: null,
+    platforms: [
+      { x: 0, y: 460, w: 960, h: 80, type: 'snow' },
+      { x: 120, y: 330, w: 150, h: 18, type: 'crystal' },
+      { x: 690, y: 330, w: 150, h: 18, type: 'crystal' },
+      { x: 0, y: 0, w: 16, h: 540, type: 'wall' },
+      { x: 944, y: 0, w: 16, h: 540, type: 'wall' }
+    ],
+    enemies: [],
+    switches: [],
+    hasBoss: true
+  }
+];
+
+let currentStageIdx = 0;
+let player, platforms, enemies, switches, portal, boss, icicles, particles, stars, cameraX, gameState, messageTimer;
 
 function initGame() {
+  loadStage(0, 0);
+}
+
+function restartCurrentStage() {
+  const keepScore = player ? Math.max(0, player.score - 100) : 0;
+  loadStage(currentStageIdx, keepScore);
+}
+
+function loadStage(idx, carryScore = 0) {
+  currentStageIdx = idx;
+  const st = STAGES[idx];
   cameraX = 0;
-  gameState = 'PLAYING'; // PLAYING, VICTORY, GAMEOVER
+  gameState = 'PLAYING';
   messageTimer = 180;
   icicles = [];
   particles = [];
 
-  // Fondo de estrellas y auroras
-  stars = Array.from({ length: 70 }, () => ({
-    x: Math.random() * LEVEL_WIDTH,
-    y: Math.random() * 320,
+  stars = Array.from({ length: 65 }, () => ({
+    x: Math.random() * st.width,
+    y: Math.random() * 310,
     size: Math.random() * 2 + 1,
     alpha: Math.random() * 0.7 + 0.3
   }));
 
-  // --- PROTAGONISTA: A-17 ---
   player = {
-    x: 80,
-    y: 360,
+    x: st.spawn.x,
+    y: st.spawn.y,
     w: 30,
     h: 44,
     normalH: 44,
@@ -130,50 +262,18 @@ function initGame() {
     hp: 3,
     maxHp: 3,
     invuln: 0,
-    score: 0
+    score: carryScore
   };
 
-  // --- PLATAFORMAS (NIVEL 1-1: PLANETA CRION) ---
-  // type: 'snow' (normal), 'ice' (resbaladizo), 'crystal' (plataforma elevada)
-  platforms = [
-    // Zona inicial (nieve segura)
-    { x: 0, y: 460, w: 620, h: 80, type: 'snow' },
-    { x: 240, y: 360, w: 120, h: 20, type: 'crystal' },
-    { x: 430, y: 290, w: 130, h: 20, type: 'crystal' },
+  platforms = st.platforms.map(p => ({ ...p }));
+  enemies = st.enemies.map(e => ({ ...e }));
+  switches = st.switches.map(s => ({ ...s }));
+  portal = st.portal ? { ...st.portal } : null;
 
-    // Primer abismo + Zona de hielo resbaladizo
-    { x: 710, y: 460, w: 680, h: 80, type: 'ice' },
-    { x: 860, y: 350, w: 150, h: 20, type: 'ice' },
-    { x: 1120, y: 290, w: 160, h: 20, type: 'crystal' },
-
-    // Segundo abismo + Plataformas escalonadas
-    { x: 1490, y: 430, w: 140, h: 22, type: 'crystal' },
-    { x: 1710, y: 370, w: 140, h: 22, type: 'crystal' },
-    { x: 1930, y: 460, w: 650, h: 80, type: 'ice' },
-    { x: 2120, y: 330, w: 180, h: 20, type: 'snow' },
-
-    // Arena de Aurelia (Subjefe 1)
-    { x: 2680, y: 460, w: 920, h: 80, type: 'snow' },
-    { x: 2800, y: 330, w: 140, h: 18, type: 'crystal' },
-    { x: 3340, y: 330, w: 140, h: 18, type: 'crystal' },
-    // Muros invisibles de la arena al activarse el jefe
-    { x: 3585, y: 0, w: 20, h: 540, type: 'wall' }
-  ];
-
-  // --- ENEMIGOS COMUNES: CRISTAL RODANTE ---
-  enemies = [
-    { x: 480, y: 428, w: 32, h: 32, vx: -2.0, minX: 360, maxX: 590, alive: true },
-    { x: 960, y: 428, w: 32, h: 32, vx: 2.4, minX: 730, maxX: 1350, alive: true },
-    { x: 1220, y: 428, w: 32, h: 32, vx: -2.4, minX: 730, maxX: 1350, alive: true },
-    { x: 2150, y: 428, w: 32, h: 32, vx: 2.8, minX: 1950, maxX: 2540, alive: true },
-    { x: 2380, y: 428, w: 32, h: 32, vx: -2.8, minX: 1950, maxX: 2540, alive: true }
-  ];
-
-  // --- SUBJEFE 1: AURELIA, REINA DEL FRÍO ---
-  boss = {
-    active: false,
+  boss = st.hasBoss ? {
+    active: true,
     alive: true,
-    x: 3320,
+    x: 720,
     y: 365,
     w: 76,
     h: 95,
@@ -182,15 +282,13 @@ function initGame() {
     hp: 6,
     maxHp: 6,
     phase: 1,
-    state: 'PATROL', // PATROL, LEAP, VULNERABLE
     timer: 0,
     hurtTimer: 0,
-    arenaMinX: 2700,
-    arenaMaxX: 3560
-  };
+    arenaMinX: 24,
+    arenaMaxX: 936
+  } : null;
 }
 
-// --- UTILIDADES ---
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
@@ -220,11 +318,14 @@ function damagePlayer() {
   }
 }
 
-// --- ACTUALIZACIÓN DE LÓGICA ---
+function isPortalUnlocked() {
+  if (!portal) return false;
+  return switches.every(s => s.activated);
+}
+
 function update() {
   if (messageTimer > 0) messageTimer--;
 
-  // Actualizar partículas siempre
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.x += p.vx;
@@ -235,7 +336,6 @@ function update() {
   }
 
   if (gameState !== 'PLAYING') return;
-
   if (player.invuln > 0) player.invuln--;
 
   // --- MODO ORBE ---
@@ -266,7 +366,7 @@ function update() {
     }
   }
 
-  // --- MOVIMIENTO HORIZONTAL DE A-17 ---
+  // --- MOVIMIENTO HORIZONTAL ---
   const moveLeft = keys['ArrowLeft'] || keys['KeyA'];
   const moveRight = keys['ArrowRight'] || keys['KeyD'];
   const accel = player.onIce ? player.speed * 0.45 : player.speed;
@@ -281,12 +381,10 @@ function update() {
     player.facing = 1;
   }
 
-  // Impulso extra si está en Modo Orbe
   if (player.isOrb && Math.abs(player.vx) < 4.5 && (moveLeft || moveRight)) {
     player.vx = player.facing * 5.5;
   }
 
-  // Aplicar fricción según superficie
   if (!moveLeft && !moveRight) {
     player.vx *= player.onIce ? FRICTION_ICE : FRICTION_NORMAL;
   }
@@ -303,10 +401,10 @@ function update() {
     spawnParticles(player.x + player.w / 2, player.y + player.h, '#00f0ff', 6);
   }
 
-  // --- APLICAR FÍSICAS Y COLISIONES CON PLATAFORMAS ---
+  // --- COLISIONES ---
+  const st = STAGES[currentStageIdx];
   player.x += player.vx;
   if (player.x < 0) player.x = 0;
-  if (boss.active && player.x < boss.arenaMinX) player.x = boss.arenaMinX;
 
   for (const plat of platforms) {
     if (rectsOverlap(player, plat)) {
@@ -335,10 +433,28 @@ function update() {
     }
   }
 
-  // Caída al abismo (el Modo Orbe NO salva de pozos)
   if (player.y > LEVEL_HEIGHT + 40) {
     player.hp = 0;
     gameState = 'GAMEOVER';
+  }
+
+  // --- INTERRUPTORES DEL PUZLE (NIVEL 1-3) ---
+  for (const sw of switches) {
+    if (!sw.activated && rectsOverlap(player, sw)) {
+      sw.activated = true;
+      player.score += 250;
+      spawnParticles(sw.x + sw.w / 2, sw.y + sw.h / 2, '#ffd166', 20);
+      if (isPortalUnlocked()) {
+        messageTimer = 150;
+      }
+    }
+  }
+
+  // --- PORTAL DE AVANCE DE NIVEL ---
+  if (portal && isPortalUnlocked() && rectsOverlap(player, portal)) {
+    player.score += 300;
+    loadStage(currentStageIdx + 1, player.score);
+    return;
   }
 
   // --- ENEMIGOS COMUNES: CRISTAL RODANTE ---
@@ -350,7 +466,6 @@ function update() {
     if (rectsOverlap(player, en)) {
       const isStomping = player.vy > 0 && (player.y + player.h - player.vy) <= en.y + 14;
       if (isStomping || player.isOrb) {
-        // Derrotado por pisotón o por embestida en Modo Orbe
         en.alive = false;
         player.score += 100;
         if (isStomping && !player.isOrb) player.vy = -10.5;
@@ -361,20 +476,12 @@ function update() {
     }
   }
 
-  // --- ACTIVAR ARENA DE SUBJEFE 1: AURELIA ---
-  if (!boss.active && boss.alive && player.x > 2740) {
-    boss.active = true;
-    // Cierra la entrada izquierda de la arena
-    platforms.push({ x: 2680, y: 0, w: 20, h: 460, type: 'wall' });
-  }
-
-  // --- LÓGICA DE AURELIA, REINA DEL FRÍO ---
-  if (boss.active && boss.alive) {
+  // --- SUBJEFE 1: AURELIA (NIVEL 1-4) ---
+  if (boss && boss.active && boss.alive) {
     if (boss.hurtTimer > 0) boss.hurtTimer--;
     boss.phase = boss.hp <= 3 ? 2 : 1;
     boss.timer++;
 
-    // Movimiento lateral y saltos de araña glaciar
     const spdMult = boss.phase === 2 ? 1.45 : 1.0;
     boss.x += boss.vx * spdMult;
     if (boss.x <= boss.arenaMinX + 20) {
@@ -386,7 +493,6 @@ function update() {
       boss.vx = -Math.abs(boss.vx);
     }
 
-    // Disparo de carámbanos
     const shootInterval = boss.phase === 2 ? 65 : 95;
     if (boss.timer % shootInterval === 0) {
       const dirToPlayer = player.x < boss.x ? -1 : 1;
@@ -398,7 +504,6 @@ function update() {
         vx: dirToPlayer * (boss.phase === 2 ? 6.2 : 4.6),
         vy: 0
       });
-      // En fase 2 lanza además un carámbano en arco
       if (boss.phase === 2) {
         icicles.push({
           x: boss.x + boss.w / 2,
@@ -411,7 +516,6 @@ function update() {
       }
     }
 
-    // Colisión jugador vs Aurelia
     if (rectsOverlap(player, boss)) {
       const stompBoss = player.vy > 0 && (player.y + player.h - player.vy) <= boss.y + 24;
       if (stompBoss && boss.hurtTimer === 0) {
@@ -427,13 +531,12 @@ function update() {
           spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#ffd166', 45);
         }
       } else {
-        // El Modo Orbe NO daña ni bloquea a jefes
         damagePlayer();
       }
     }
   }
 
-  // --- PROYECTILES: CARÁMBANOS DE AURELIA ---
+  // --- CARÁMBANOS ---
   for (let i = icicles.length - 1; i >= 0; i--) {
     const ic = icicles[i];
     ic.x += ic.vx;
@@ -441,30 +544,27 @@ function update() {
     if (ic.vy !== 0) ic.vy += 0.22;
 
     if (rectsOverlap(player, ic)) {
-      // Regla clave: el Modo Orbe NO bloquea proyectiles de subjefes
       damagePlayer();
       spawnParticles(ic.x, ic.y, '#a8f9ff', 10);
       icicles.splice(i, 1);
       continue;
     }
 
-    if (ic.x < boss.arenaMinX - 50 || ic.x > boss.arenaMaxX + 50 || ic.y > LEVEL_HEIGHT) {
+    if (ic.x < -50 || ic.x > st.width + 50 || ic.y > LEVEL_HEIGHT) {
       icicles.splice(i, 1);
     }
   }
 
   // --- CÁMARA ---
-  if (boss.active) {
-    cameraX += (2660 - cameraX) * 0.08;
+  if (st.hasBoss) {
+    cameraX = 0;
   } else {
     const targetCam = player.x - canvas.width * 0.35;
-    cameraX = Math.max(0, Math.min(LEVEL_WIDTH - canvas.width, targetCam));
+    cameraX = Math.max(0, Math.min(st.width - canvas.width, targetCam));
   }
 }
 
-// --- RENDERIZADO ---
 function draw() {
-  // Cielo profundo de Planeta Crion
   const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
   skyGrad.addColorStop(0, '#071124');
   skyGrad.addColorStop(0.6, '#102847');
@@ -472,7 +572,6 @@ function draw() {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Aurora boreal decorativa
   ctx.fillStyle = 'rgba(0, 255, 195, 0.07)';
   ctx.beginPath();
   ctx.ellipse(480, 120, 420, 55, -0.06, 0, Math.PI * 2);
@@ -481,7 +580,6 @@ function draw() {
   ctx.save();
   ctx.translate(-cameraX, 0);
 
-  // Estrellas con ligero paralaje
   for (const s of stars) {
     ctx.fillStyle = `rgba(220, 245, 255, ${s.alpha})`;
     ctx.fillRect(s.x + cameraX * 0.3, s.y, s.size, s.size);
@@ -490,7 +588,7 @@ function draw() {
   // Plataformas
   for (const plat of platforms) {
     if (plat.type === 'wall') {
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.25)';
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.22)';
       ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
       continue;
     }
@@ -512,7 +610,29 @@ function draw() {
     }
   }
 
-  // Enemigos: Cristal Rodante
+  // Interruptores del puzle
+  for (const sw of switches) {
+    ctx.fillStyle = sw.activated ? '#ffd166' : '#ff595e';
+    ctx.fillRect(sw.x, sw.y, sw.w, sw.h);
+    ctx.strokeStyle = '#ffffff';
+    ctx.strokeRect(sw.x, sw.y, sw.w, sw.h);
+  }
+
+  // Portal de fin de nivel
+  if (portal) {
+    const unlocked = isPortalUnlocked();
+    ctx.save();
+    ctx.strokeStyle = unlocked ? '#00f5d4' : '#64748b';
+    ctx.fillStyle = unlocked ? 'rgba(0, 245, 212, 0.25)' : 'rgba(100, 116, 139, 0.15)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(portal.x, portal.y, portal.w, portal.h, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Enemigos Cristal Rodante
   for (const en of enemies) {
     if (!en.alive) continue;
     ctx.save();
@@ -535,13 +655,12 @@ function draw() {
     ctx.restore();
   }
 
-  // Subjefe 1: Aurelia, Reina del Frío
-  if (boss.alive) {
+  // Subjefe Aurelia
+  if (boss && boss.alive) {
     ctx.save();
     if (boss.hurtTimer > 0 && Math.floor(boss.hurtTimer / 4) % 2 === 0) {
       ctx.globalAlpha = 0.5;
     }
-    // Caparazón glaciar
     ctx.fillStyle = boss.phase === 2 ? '#7209b7' : '#3a86ff';
     ctx.beginPath();
     ctx.arc(boss.x + boss.w / 2, boss.y + 45, 38, Math.PI, 0);
@@ -550,7 +669,6 @@ function draw() {
     ctx.closePath();
     ctx.fill();
 
-    // Patas mecánicas de araña
     ctx.strokeStyle = '#bde0fe';
     ctx.lineWidth = 4;
     const legOffset = Math.sin(Date.now() * 0.015) * 6;
@@ -561,7 +679,6 @@ function draw() {
     ctx.lineTo(boss.x + boss.w + 8, boss.y + 95 - legOffset);
     ctx.stroke();
 
-    // Núcleo vulnerable superior (punto débil para pisotón)
     ctx.fillStyle = '#00f5d4';
     ctx.beginPath();
     ctx.arc(boss.x + boss.w / 2, boss.y + 12, 11, 0, Math.PI * 2);
@@ -580,10 +697,9 @@ function draw() {
     ctx.fill();
   }
 
-  // Protagonista: A-17
+  // A-17
   if (!(player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0)) {
     if (player.isOrb) {
-      // Forma Modo Orbe
       const cx = player.x + player.w / 2;
       const cy = player.y + player.h / 2;
       ctx.fillStyle = 'rgba(0, 240, 255, 0.35)';
@@ -601,46 +717,40 @@ function draw() {
       ctx.arc(cx, cy, 6, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // Forma Humanoide Compacta (blanco/gris + núcleo cian)
       ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(player.x + 4, player.y + 12, player.w - 8, player.h - 12); // torso y piernas
+      ctx.fillRect(player.x + 4, player.y + 12, player.w - 8, player.h - 12);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(player.x + 6, player.y, player.w - 12, 13); // casco
-      // Visor
+      ctx.fillRect(player.x + 6, player.y, player.w - 12, 13);
       ctx.fillStyle = '#00f0ff';
       const visorX = player.facing === 1 ? player.x + 15 : player.x + 7;
       ctx.fillRect(visorX, player.y + 4, 8, 4);
-      // Núcleo de luz en el pecho
       ctx.beginPath();
       ctx.arc(player.x + player.w / 2, player.y + 22, 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // Partículas
   for (const p of particles) {
     ctx.fillStyle = p.color;
     ctx.fillRect(p.x, p.y, p.size, p.size);
   }
 
   ctx.restore();
-
-  // --- HUD (INTERFAZ) ---
   drawHUD();
 }
 
 function drawHUD() {
-  // Panel superior izquierdo
-  ctx.fillStyle = 'rgba(7, 15, 30, 0.75)';
-  ctx.fillRect(14, 14, 250, 74);
+  const st = STAGES[currentStageIdx];
+
+  ctx.fillStyle = 'rgba(7, 15, 30, 0.78)';
+  ctx.fillRect(14, 14, 285, 76);
   ctx.strokeStyle = '#1e3a5f';
-  ctx.strokeRect(14, 14, 250, 74);
+  ctx.strokeRect(14, 14, 285, 76);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('A-17  |  MUNDO 1-1: CRION', 26, 34);
+  ctx.font = 'bold 13.5px sans-serif';
+  ctx.fillText(`A-17  |  ${st.name}`, 26, 34);
 
-  // Vidas / Integridad
   ctx.fillStyle = '#94a3b8';
   ctx.font = '12px sans-serif';
   ctx.fillText('ENERGÍA:', 26, 55);
@@ -649,7 +759,6 @@ function drawHUD() {
     ctx.fillRect(88 + i * 24, 44, 18, 12);
   }
 
-  // Barra de Modo Orbe
   ctx.fillStyle = '#94a3b8';
   ctx.fillText('ORBE:', 26, 76);
   ctx.fillStyle = '#1e293b';
@@ -657,13 +766,23 @@ function drawHUD() {
   ctx.fillStyle = player.orbOverheated ? '#ff4d6d' : '#00f0ff';
   ctx.fillRect(88, 66, (player.orbEnergy / player.maxOrbEnergy) * 150, 10);
 
-  // Puntos
+  // Estado del puzle si hay interruptores
+  if (switches.length > 0) {
+    const activeCount = switches.filter(s => s.activated).length;
+    ctx.fillStyle = 'rgba(7, 15, 30, 0.78)';
+    ctx.fillRect(312, 14, 220, 34);
+    ctx.strokeStyle = activeCount === switches.length ? '#00f5d4' : '#ffd166';
+    ctx.strokeRect(312, 14, 220, 34);
+    ctx.fillStyle = activeCount === switches.length ? '#00f5d4' : '#ffd166';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(`INTERRUPTORES: ${activeCount} / ${switches.length}`, 326, 36);
+  }
+
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 14px sans-serif';
-  ctx.fillText(`PUNTOS: ${player.score}`, canvas.width - 140, 34);
+  ctx.fillText(`PUNTOS: ${player.score}`, canvas.width - 145, 34);
 
-  // Barra de vida de Aurelia cuando está activa
-  if (boss.active && boss.alive) {
+  if (boss && boss.active && boss.alive) {
     const bw = 360;
     const bx = (canvas.width - bw) / 2;
     ctx.fillStyle = 'rgba(7, 15, 30, 0.85)';
@@ -677,20 +796,21 @@ function drawHUD() {
     ctx.fillRect(bx, 38, (boss.hp / boss.maxHp) * bw, 12);
   }
 
-  // Mensaje inicial de LÚMEN
   if (messageTimer > 0 && gameState === 'PLAYING') {
-    ctx.fillStyle = 'rgba(7, 15, 30, 0.8)';
-    ctx.fillRect(220, 110, 520, 36);
+    const text = (switches.length > 0 && isPortalUnlocked())
+      ? 'LÚMEN: ¡Interruptores activos! Avanza hacia el portal verde.'
+      : st.hint;
+    ctx.fillStyle = 'rgba(7, 15, 30, 0.82)';
+    ctx.fillRect(190, 106, 580, 36);
     ctx.strokeStyle = '#00f0ff';
-    ctx.strokeRect(220, 110, 520, 36);
+    ctx.strokeRect(190, 106, 580, 36);
     ctx.fillStyle = '#00f0ff';
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('LÚMEN: Localiza el Cristal Solar del Alba al final del sector.', canvas.width / 2, 133);
+    ctx.fillText(text, canvas.width / 2, 129);
     ctx.textAlign = 'left';
   }
 
-  // Pantallas de fin de partida
   if (gameState === 'GAMEOVER' || gameState === 'VICTORY') {
     ctx.fillStyle = 'rgba(5, 10, 20, 0.82)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -711,12 +831,11 @@ function drawHUD() {
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '16px sans-serif';
-    ctx.fillText('Presiona [ R ] para volver a jugar', canvas.width / 2, 310);
+    ctx.fillText('Presiona [ R ] para reintentar el sector', canvas.width / 2, 310);
     ctx.textAlign = 'left';
   }
 }
 
-// --- BUCLE PRINCIPAL ---
 function loop() {
   update();
   draw();
