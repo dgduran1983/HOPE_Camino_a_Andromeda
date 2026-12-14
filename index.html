@@ -134,6 +134,9 @@ const SFX = {
   icicle() {
     playTone(760, 290, 0.11, 'sine', 0.05);
   },
+  stalactiteFall() {
+    playTone(640, 220, 0.14, 'triangle', 0.06);
+  },
   hurt() {
     playTone(210, 65, 0.26, 'sawtooth', 0.15);
   },
@@ -150,7 +153,6 @@ const SFX = {
   }
 };
 
-// Helper compatible con cualquier navegador
 function drawRoundedRect(x, y, w, h, r) {
   const radius = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -195,35 +197,44 @@ const WORLDS_INFO = [
   { num: 5, name: 'Fortaleza (Umbral)', status: 'PRÓXIMO', unlocked: false, startStage: 0 }
 ];
 
+// Tipos de enemigos comunes de Planeta Crion:
+// 'roller'  -> Cristal Rodante
+// 'hopper'  -> Copo Saltarín
+// 'penguin' -> Pingüino Robótico
 const STAGES = [
   {
     id: '1-1',
     name: 'MUNDO 1-1: ENTRADA HELADA',
-    cardObjective: 'Cruza las pistas de hielo y alcanza el portal al final del sector.',
-    hint: 'LÚMEN: Cruza el hielo y alcanza el portal al final del sector.',
-    width: 2500,
+    cardObjective: 'Cruza las pistas de hielo, esquiva estalactitas y llega al portal.',
+    hint: 'LÚMEN: Atención a las estalactitas que caen y a los nuevos enemigos de Crion.',
+    width: 2600,
     spawn: { x: 80, y: 360 },
-    portal: { x: 2360, y: 380, w: 46, h: 80 },
+    portal: { x: 2460, y: 380, w: 46, h: 80 },
     platforms: [
       { x: 0, y: 460, w: 620, h: 80, type: 'snow' },
       { x: 240, y: 360, w: 120, h: 20, type: 'crystal' },
       { x: 430, y: 290, w: 130, h: 20, type: 'crystal' },
       { x: 560, y: 175, w: 140, h: 18, type: 'crystal' },
 
-      { x: 710, y: 460, w: 680, h: 80, type: 'ice' },
+      { x: 710, y: 460, w: 720, h: 80, type: 'ice' },
       { x: 860, y: 350, w: 150, h: 20, type: 'ice' },
       { x: 1120, y: 290, w: 160, h: 20, type: 'crystal' },
 
-      { x: 1490, y: 430, w: 140, h: 22, type: 'crystal' },
-      { x: 1710, y: 370, w: 140, h: 22, type: 'crystal' },
-      { x: 1930, y: 460, w: 570, h: 80, type: 'ice' },
-      { x: 2080, y: 340, w: 160, h: 20, type: 'snow' }
+      { x: 1530, y: 430, w: 140, h: 22, type: 'crystal' },
+      { x: 1750, y: 370, w: 140, h: 22, type: 'crystal' },
+      { x: 1970, y: 460, w: 630, h: 80, type: 'ice' },
+      { x: 2120, y: 340, w: 160, h: 20, type: 'snow' }
     ],
     enemies: [
-      { x: 480, y: 428, w: 32, h: 32, vx: -2.0, minX: 360, maxX: 590, alive: true },
-      { x: 960, y: 428, w: 32, h: 32, vx: 2.4, minX: 730, maxX: 1350, alive: true },
-      { x: 1220, y: 428, w: 32, h: 32, vx: -2.4, minX: 730, maxX: 1350, alive: true },
-      { x: 2120, y: 428, w: 32, h: 32, vx: 2.6, minX: 1950, maxX: 2300, alive: true }
+      { type: 'roller', x: 480, y: 428, w: 32, h: 32, vx: -2.0, vy: 0, minX: 360, maxX: 590, alive: true, timer: 0 },
+      { type: 'hopper', x: 890, y: 430, w: 30, h: 30, vx: 1.8, vy: 0, minX: 730, maxX: 1080, alive: true, timer: 25 },
+      { type: 'penguin', x: 1240, y: 424, w: 34, h: 36, vx: -2.3, vy: 0, minX: 1090, maxX: 1400, alive: true, timer: 0 },
+      { type: 'hopper', x: 2140, y: 430, w: 30, h: 30, vx: -2.0, vy: 0, minX: 1990, maxX: 2380, alive: true, timer: 10 }
+    ],
+    stalactites: [
+      { x: 780, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 260, originY: 40, alive: true },
+      { x: 1180, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 260, originY: 40, alive: true },
+      { x: 2050, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 260, originY: 40, alive: true }
     ],
     switches: [],
     hasBoss: false
@@ -231,31 +242,36 @@ const STAGES = [
   {
     id: '1-2',
     name: 'MUNDO 1-2: CRESTAS GLACIARES',
-    cardObjective: 'Salta entre cristales y domina la inercia en las crestas heladas.',
-    hint: 'LÚMEN: Salta entre cristales y controla la inercia en las pistas de hielo.',
-    width: 2900,
+    cardObjective: 'Salta entre cristales, evita pingüinos y domina el hielo.',
+    hint: 'LÚMEN: Los Copos Saltarines y Pingüinos Robóticos patrullan las crestas.',
+    width: 2950,
     spawn: { x: 80, y: 360 },
-    portal: { x: 2760, y: 340, w: 46, h: 80 },
+    portal: { x: 2810, y: 340, w: 46, h: 80 },
     platforms: [
       { x: 0, y: 460, w: 420, h: 80, type: 'snow' },
       { x: 510, y: 410, w: 130, h: 20, type: 'crystal' },
       { x: 730, y: 350, w: 130, h: 20, type: 'crystal' },
       { x: 950, y: 290, w: 140, h: 20, type: 'ice' },
 
-      { x: 1160, y: 470, w: 780, h: 70, type: 'ice' },
+      { x: 1160, y: 470, w: 800, h: 70, type: 'ice' },
       { x: 1320, y: 360, w: 140, h: 20, type: 'crystal' },
       { x: 1560, y: 300, w: 150, h: 20, type: 'crystal' },
 
-      { x: 2030, y: 440, w: 150, h: 22, type: 'snow' },
-      { x: 2260, y: 380, w: 150, h: 22, type: 'ice' },
-      { x: 2490, y: 420, w: 410, h: 120, type: 'snow' }
+      { x: 2050, y: 440, w: 150, h: 22, type: 'snow' },
+      { x: 2280, y: 380, w: 150, h: 22, type: 'ice' },
+      { x: 2510, y: 420, w: 440, h: 120, type: 'snow' }
     ],
     enemies: [
-      { x: 980, y: 258, w: 32, h: 32, vx: 2.1, minX: 955, maxX: 1085, alive: true },
-      { x: 1260, y: 438, w: 32, h: 32, vx: 2.9, minX: 1180, maxX: 1910, alive: true },
-      { x: 1620, y: 438, w: 32, h: 32, vx: -3.0, minX: 1180, maxX: 1910, alive: true },
-      { x: 2300, y: 348, w: 32, h: 32, vx: 2.2, minX: 2265, maxX: 2405, alive: true },
-      { x: 2580, y: 388, w: 32, h: 32, vx: -2.6, minX: 2510, maxX: 2730, alive: true }
+      { type: 'hopper', x: 980, y: 260, w: 30, h: 30, vx: 1.6, vy: 0, minX: 955, maxX: 1085, alive: true, timer: 0 },
+      { type: 'penguin', x: 1280, y: 434, w: 34, h: 36, vx: 2.6, vy: 0, minX: 1180, maxX: 1560, alive: true, timer: 40 },
+      { type: 'roller', x: 1680, y: 438, w: 32, h: 32, vx: -3.0, vy: 0, minX: 1540, maxX: 1930, alive: true, timer: 0 },
+      { type: 'hopper', x: 2300, y: 350, w: 30, h: 30, vx: 1.7, vy: 0, minX: 2285, maxX: 2425, alive: true, timer: 30 },
+      { type: 'penguin', x: 2620, y: 384, w: 34, h: 36, vx: -2.5, vy: 0, minX: 2520, maxX: 2770, alive: true, timer: 15 }
+    ],
+    stalactites: [
+      { x: 1380, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 260, originY: 40, alive: true },
+      { x: 1620, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 260, originY: 40, alive: true },
+      { x: 2560, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 140, respawnTimer: 260, originY: 40, alive: true }
     ],
     switches: [],
     hasBoss: false
@@ -282,10 +298,15 @@ const STAGES = [
       { x: 1920, y: 250, w: 160, h: 20, type: 'crystal' }
     ],
     enemies: [
-      { x: 420, y: 428, w: 32, h: 32, vx: -2.2, minX: 220, maxX: 620, alive: true },
-      { x: 960, y: 428, w: 32, h: 32, vx: 2.8, minX: 770, maxX: 1380, alive: true },
-      { x: 1240, y: 428, w: 32, h: 32, vx: -2.8, minX: 770, maxX: 1380, alive: true },
-      { x: 1760, y: 428, w: 32, h: 32, vx: 2.6, minX: 1540, maxX: 2150, alive: true }
+      { type: 'roller', x: 420, y: 428, w: 32, h: 32, vx: -2.2, vy: 0, minX: 220, maxX: 620, alive: true, timer: 0 },
+      { type: 'hopper', x: 960, y: 430, w: 30, h: 30, vx: 2.0, vy: 0, minX: 770, maxX: 1120, alive: true, timer: 0 },
+      { type: 'penguin', x: 1240, y: 424, w: 34, h: 36, vx: -2.8, vy: 0, minX: 1100, maxX: 1380, alive: true, timer: 50 },
+      { type: 'hopper', x: 1760, y: 430, w: 30, h: 30, vx: 2.1, vy: 0, minX: 1540, maxX: 2150, alive: true, timer: 20 }
+    ],
+    stalactites: [
+      { x: 540, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 140, respawnTimer: 260, originY: 40, alive: true },
+      { x: 1020, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 260, originY: 40, alive: true },
+      { x: 1986, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 140, respawnTimer: 260, originY: 40, alive: true }
     ],
     switches: [
       { id: 1, x: 540, y: 214, w: 28, h: 26, activated: false },
@@ -309,6 +330,7 @@ const STAGES = [
       { x: 944, y: 0, w: 16, h: 540, type: 'wall' }
     ],
     enemies: [],
+    stalactites: [],
     switches: [],
     hasBoss: true
   }
@@ -321,7 +343,7 @@ let stageCardTimer = 0;
 let pendingScore = 0;
 let pendingOverrideHint = '';
 
-let player, platforms, enemies, switches, portal, boss, icicles, particles, stars, cameraX, messageTimer, customHint;
+let player, platforms, enemies, stalactites, switches, portal, boss, icicles, particles, stars, cameraX, messageTimer, customHint;
 let jumpLock = false;
 
 const keys = {};
@@ -487,6 +509,7 @@ function activateStage(idx, carryScore = 0, overrideHint = '') {
 
   platforms = st.platforms.map(p => ({ ...p }));
   enemies = st.enemies.map(e => ({ ...e }));
+  stalactites = (st.stalactites || []).map(s => ({ ...s }));
   switches = st.switches.map(s => ({ ...s }));
   portal = st.portal ? { ...st.portal } : null;
 
@@ -561,6 +584,129 @@ function damagePlayer() {
 function isPortalUnlocked() {
   if (!portal) return false;
   return switches.every(s => s.activated);
+}
+
+function updateEnemies() {
+  for (const en of enemies) {
+    if (!en.alive) continue;
+    en.timer++;
+
+    if (en.type === 'roller') {
+      en.x += en.vx;
+      if (en.x <= en.minX || en.x + en.w >= en.maxX) en.vx *= -1;
+    } else if (en.type === 'hopper') {
+      // Copo Saltarín: avanza en saltos periódicos
+      en.vy += GRAVITY * 0.72;
+      en.y += en.vy;
+      if (en.vy > 0 || en.y < 430) {
+        en.x += en.vx * 0.85;
+      }
+      if (en.x <= en.minX) {
+        en.x = en.minX;
+        en.vx = Math.abs(en.vx);
+      } else if (en.x + en.w >= en.maxX) {
+        en.x = en.maxX - en.w;
+        en.vx = -Math.abs(en.vx);
+      }
+      // Suelo de referencia del tramo para su salto
+      const floorY = currentStageIdx === 1 && en.x < 1100 ? 260 : (currentStageIdx === 1 && en.x > 2250 ? 350 : 430);
+      if (en.y >= floorY && en.vy >= 0) {
+        en.y = floorY;
+        en.vy = 0;
+        if (en.timer % 55 === 0) {
+          en.vy = -8.5;
+        }
+      }
+    } else if (en.type === 'penguin') {
+      // Pingüino Robótico: patrulla y hace embestida corta cada cierto ciclo
+      const cycle = en.timer % 150;
+      const spd = cycle > 110 ? Math.sign(en.vx) * 3.8 : en.vx;
+      en.x += spd;
+      if (en.x <= en.minX) {
+        en.x = en.minX;
+        en.vx = Math.abs(en.vx);
+      } else if (en.x + en.w >= en.maxX) {
+        en.x = en.maxX - en.w;
+        en.vx = -Math.abs(en.vx);
+      }
+    }
+
+    if (rectsOverlap(player, en)) {
+      const isStomping = player.vy > 0 && (player.y + player.h - player.vy) <= en.y + 15;
+      if (isStomping || player.isOrb) {
+        en.alive = false;
+        player.score += 100;
+        SFX.stomp();
+        if (isStomping && !player.isOrb) {
+          player.vy = -10.5;
+          player.doubleJumpReady = progress.hasDoubleJump;
+        }
+        const particleColor = en.type === 'hopper' ? '#e0fbfc' : (en.type === 'penguin' ? '#90e0ef' : '#5ce1e6');
+        spawnParticles(en.x + en.w / 2, en.y + en.h / 2, particleColor, 16);
+      } else {
+        damagePlayer();
+      }
+    }
+  }
+}
+
+function updateStalactites() {
+  for (const stac of stalactites) {
+    if (!stac.alive) {
+      stac.respawnTimer--;
+      if (stac.respawnTimer <= 0) {
+        stac.alive = true;
+        stac.state = 'IDLE';
+        stac.y = stac.originY;
+        stac.vy = 0;
+        stac.shakeTimer = 0;
+        stac.respawnTimer = 260;
+      }
+      continue;
+    }
+
+    const playerCenterX = player.x + player.w / 2;
+    const stacCenterX = stac.x + stac.w / 2;
+
+    if (stac.state === 'IDLE') {
+      if (Math.abs(playerCenterX - stacCenterX) < stac.triggerRange && player.y > stac.y) {
+        stac.state = 'SHAKING';
+        stac.shakeTimer = 26; // Aviso breve antes de caer
+      }
+    } else if (stac.state === 'SHAKING') {
+      stac.shakeTimer--;
+      if (stac.shakeTimer <= 0) {
+        stac.state = 'FALLING';
+        stac.vy = 2.5;
+        SFX.stalactiteFall();
+      }
+    } else if (stac.state === 'FALLING') {
+      stac.vy = Math.min(10.5, stac.vy + 0.42);
+      stac.y += stac.vy;
+
+      // Colisión contra A-17 (no bloqueada por Modo Orbe)
+      if (rectsOverlap(player, stac)) {
+        stac.alive = false;
+        spawnParticles(stac.x + stac.w / 2, stac.y + stac.h, '#caf0f8', 14);
+        damagePlayer();
+        continue;
+      }
+
+      // Colisión contra plataformas o límite inferior
+      let hitGround = stac.y + stac.h >= LEVEL_HEIGHT;
+      for (const plat of platforms) {
+        if (plat.type !== 'wall' && rectsOverlap(stac, plat)) {
+          hitGround = true;
+          break;
+        }
+      }
+
+      if (hitGround) {
+        stac.alive = false;
+        spawnParticles(stac.x + stac.w / 2, stac.y + stac.h, '#caf0f8', 12);
+      }
+    }
+  }
 }
 
 function update() {
@@ -708,27 +854,8 @@ function update() {
     return;
   }
 
-  for (const en of enemies) {
-    if (!en.alive) continue;
-    en.x += en.vx;
-    if (en.x <= en.minX || en.x + en.w >= en.maxX) en.vx *= -1;
-
-    if (rectsOverlap(player, en)) {
-      const isStomping = player.vy > 0 && (player.y + player.h - player.vy) <= en.y + 14;
-      if (isStomping || player.isOrb) {
-        en.alive = false;
-        player.score += 100;
-        SFX.stomp();
-        if (isStomping && !player.isOrb) {
-          player.vy = -10.5;
-          player.doubleJumpReady = progress.hasDoubleJump;
-        }
-        spawnParticles(en.x + en.w / 2, en.y + en.h / 2, '#5ce1e6', 16);
-      } else {
-        damagePlayer();
-      }
-    }
-  }
+  updateEnemies();
+  updateStalactites();
 
   if (boss && boss.active && boss.alive) {
     if (boss.hurtTimer > 0) boss.hurtTimer--;
@@ -823,11 +950,147 @@ function update() {
   }
 }
 
+// --- DIBUJO DE ENEMIGOS DE PLANETA CRION ---
+function drawEnemies() {
+  for (const en of enemies) {
+    if (!en.alive) continue;
+    ctx.save();
+
+    if (en.type === 'roller') {
+      ctx.translate(en.x + en.w / 2, en.y + en.h / 2);
+      ctx.rotate(Date.now() * 0.008 * Math.sign(en.vx));
+      ctx.fillStyle = '#56cfe1';
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const ang = (i * Math.PI) / 3;
+        const rx = Math.cos(ang) * 16;
+        const ry = Math.sin(ang) * 16;
+        i === 0 ? ctx.moveTo(rx, ry) : ctx.lineTo(rx, ry);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (en.type === 'hopper') {
+      // Copo Saltarín
+      const cx = en.x + en.w / 2;
+      const cy = en.y + en.h / 2;
+      const stretch = en.vy < 0 ? 1.18 : (en.vy > 0 ? 0.86 : 1.0);
+      ctx.translate(cx, cy);
+      ctx.scale(2 - stretch, stretch);
+
+      ctx.fillStyle = '#caf0f8';
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4;
+        const r = i % 2 === 0 ? 15 : 8;
+        const px = Math.cos(ang) * r;
+        const py = Math.sin(ang) * r;
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#00b4d8';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Ojos del Copo Saltarín
+      ctx.fillStyle = '#071124';
+      ctx.beginPath();
+      ctx.arc(-4, -1, 2.2, 0, Math.PI * 2);
+      ctx.arc(4, -1, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (en.type === 'penguin') {
+      // Pingüino Robótico
+      const x = en.x;
+      const y = en.y;
+      const f = Math.sign(en.vx) || 1;
+      const isCharging = (en.timer % 150) > 110;
+
+      // Cuerpo robótico
+      ctx.fillStyle = '#1e293b';
+      drawRoundedRect(x + 4, y + 6, en.w - 8, en.h - 8, 7);
+      ctx.fill();
+
+      // Pecho blanco blindado
+      ctx.fillStyle = '#e2e8f0';
+      drawRoundedRect(x + 9, y + 14, en.w - 18, en.h - 18, 5);
+      ctx.fill();
+
+      // Casco / visor metálico
+      ctx.fillStyle = '#64748b';
+      drawRoundedRect(x + 5, y + 1, en.w - 10, 12, 4);
+      ctx.fill();
+
+      ctx.fillStyle = isCharging ? '#ff4d6d' : '#00f0ff';
+      const eyeX = f === 1 ? x + 16 : x + 7;
+      ctx.fillRect(eyeX, y + 5, 9, 4);
+
+      // Pico naranja metálico
+      ctx.fillStyle = '#fb8500';
+      ctx.beginPath();
+      if (f === 1) {
+        ctx.moveTo(x + en.w - 4, y + 14);
+        ctx.lineTo(x + en.w + 5, y + 17);
+        ctx.lineTo(x + en.w - 4, y + 20);
+      } else {
+        ctx.moveTo(x + 4, y + 14);
+        ctx.lineTo(x - 5, y + 17);
+        ctx.lineTo(x + 4, y + 20);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
+// --- DIBUJO DE ESTALACTITAS ---
+function drawStalactites() {
+  for (const stac of stalactites) {
+    if (!stac.alive) continue;
+    const jitterX = stac.state === 'SHAKING' ? (Math.random() - 0.5) * 5 : 0;
+
+    ctx.save();
+    ctx.translate(stac.x + jitterX, stac.y);
+
+    // Guía sutil de aviso cuando tiembla
+    if (stac.state === 'SHAKING') {
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.7)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(stac.w / 2, stac.h);
+      ctx.lineTo(stac.w / 2, stac.h + 90);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    const grad = ctx.createLinearGradient(0, 0, 0, stac.h);
+    grad.addColorStop(0, '#48cae4');
+    grad.addColorStop(1, '#caf0f8');
+    ctx.fillStyle = grad;
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(stac.w, 0);
+    ctx.lineTo(stac.w / 2, stac.h);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 // --- DIBUJO MEJORADO DE A-17 ---
 function drawPlayerA17() {
   if (player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0) return;
 
-  // Alas de luz si el Salto Doble está activo
   if (progress.hasDoubleJump && !player.isOrb) {
     const pulse = Math.sin(Date.now() * 0.01) * 2;
     const wingSpan = (player.wingsTimer > 0 ? 24 : (player.doubleJumpReady ? 14 : 6)) + pulse;
@@ -839,7 +1102,6 @@ function drawPlayerA17() {
     const backX = player.facing === 1 ? player.x + 6 : player.x + player.w - 6;
     const dir = -player.facing;
 
-    // Ala principal
     ctx.beginPath();
     ctx.moveTo(backX, player.y + 17);
     ctx.lineTo(backX + dir * wingSpan, player.y + 3);
@@ -847,7 +1109,6 @@ function drawPlayerA17() {
     ctx.closePath();
     ctx.fill();
 
-    // Pluma energética inferior
     ctx.beginPath();
     ctx.moveTo(backX, player.y + 24);
     ctx.lineTo(backX + dir * (wingSpan * 0.85), player.y + 25);
@@ -857,7 +1118,6 @@ function drawPlayerA17() {
     ctx.restore();
   }
 
-  // Forma Modo Orbe (Esfera de plasma cian con anillos)
   if (player.isOrb) {
     const cx = player.x + player.w / 2;
     const cy = player.y + player.h / 2;
@@ -867,26 +1127,22 @@ function drawPlayerA17() {
     ctx.shadowColor = '#00f0ff';
     ctx.shadowBlur = 16;
 
-    // Aura externa
     ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
     ctx.beginPath();
     ctx.arc(cx, cy, 20, 0, Math.PI * 2);
     ctx.fill();
 
-    // Anillo giratorio
     ctx.strokeStyle = '#72efdd';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(cx, cy, 15, rot, rot + Math.PI * 1.35);
     ctx.stroke();
 
-    // Esfera principal
     ctx.fillStyle = '#00f0ff';
     ctx.beginPath();
     ctx.arc(cx, cy, 12, 0, Math.PI * 2);
     ctx.fill();
 
-    // Núcleo blanco brillante
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
@@ -895,7 +1151,6 @@ function drawPlayerA17() {
     return;
   }
 
-  // Forma Humanoide de A-17
   const x = player.x;
   const y = player.y;
   const w = player.w;
@@ -904,7 +1159,6 @@ function drawPlayerA17() {
 
   ctx.save();
 
-  // Piernas articuladas (gris oscuro metálico + botas blancas)
   ctx.fillStyle = '#475569';
   ctx.fillRect(x + 7, y + 31, 6, 8 + (player.grounded ? step : -2));
   ctx.fillRect(x + 17, y + 31, 6, 8 + (player.grounded ? -step : 2));
@@ -913,7 +1167,6 @@ function drawPlayerA17() {
   ctx.fillRect(x + 6, y + 37 + (player.grounded ? step : -2), 8, 6);
   ctx.fillRect(x + 16, y + 37 + (player.grounded ? -step : 2), 8, 6);
 
-  // Torso blindado blanco con cintura gris
   ctx.fillStyle = '#334155';
   ctx.fillRect(x + 7, y + 27, w - 14, 5);
 
@@ -921,19 +1174,16 @@ function drawPlayerA17() {
   drawRoundedRect(x + 5, y + 14, w - 10, 15, 4);
   ctx.fill();
 
-  // Hombreras metálicas
   ctx.fillStyle = '#94a3b8';
   drawRoundedRect(x + 2, y + 14, 6, 8, 2);
   ctx.fill();
   drawRoundedRect(x + w - 8, y + 14, 6, 8, 2);
   ctx.fill();
 
-  // Brazo delantero
   ctx.fillStyle = '#cbd5e1';
   const armX = f === 1 ? x + 13 : x + 9;
   ctx.fillRect(armX, y + 18 - step * 0.4, 7, 11);
 
-  // Núcleo de luz en el pecho (pulsa según energía del Orbe)
   const coreGlow = 0.65 + Math.sin(Date.now() * 0.012) * 0.35;
   ctx.shadowColor = '#00f0ff';
   ctx.shadowBlur = 10;
@@ -947,16 +1197,13 @@ function drawPlayerA17() {
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // Casco aerodinámico
   ctx.fillStyle = '#ffffff';
   drawRoundedRect(x + 5, y, w - 10, 14, 5);
   ctx.fill();
 
-  // Cresta superior del casco
   ctx.fillStyle = '#64748b';
   ctx.fillRect(x + 11, y - 2, 8, 3);
 
-  // Visor luminoso cian
   ctx.shadowColor = '#00f0ff';
   ctx.shadowBlur = 8;
   ctx.fillStyle = '#00f0ff';
@@ -981,12 +1228,10 @@ function drawBossAurelia() {
   const isPhase2 = boss.phase === 2;
   const legWave = Math.sin(Date.now() * 0.016) * 7;
 
-  // 4 Patas arácnidas articuladas de hielo
   ctx.strokeStyle = isPhase2 ? '#e0aaff' : '#bde0fe';
   ctx.lineWidth = 4.5;
   ctx.lineCap = 'round';
 
-  // Patas izquierdas
   ctx.beginPath();
   ctx.moveTo(boss.x + 16, topY + 62);
   ctx.lineTo(boss.x - 12, topY + 52 - legWave * 0.5);
@@ -996,7 +1241,6 @@ function drawBossAurelia() {
   ctx.lineTo(boss.x - 2, topY + 95 - legWave);
   ctx.stroke();
 
-  // Patas derechas
   ctx.beginPath();
   ctx.moveTo(boss.x + boss.w - 16, topY + 62);
   ctx.lineTo(boss.x + boss.w + 12, topY + 52 + legWave * 0.5);
@@ -1006,7 +1250,6 @@ function drawBossAurelia() {
   ctx.lineTo(boss.x + boss.w + 2, topY + 95 + legWave);
   ctx.stroke();
 
-  // Caparazón glaciar facetado
   const shellGrad = ctx.createLinearGradient(cx, topY + 18, cx, topY + 78);
   if (isPhase2) {
     shellGrad.addColorStop(0, '#9d4edd');
@@ -1030,7 +1273,6 @@ function drawBossAurelia() {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Púas laterales de cristal
   ctx.fillStyle = '#caf0f8';
   ctx.beginPath();
   ctx.moveTo(boss.x + 6, topY + 42);
@@ -1046,7 +1288,6 @@ function drawBossAurelia() {
   ctx.closePath();
   ctx.fill();
 
-  // Visor / Ojos de la Reina del Frío
   ctx.fillStyle = '#071124';
   drawRoundedRect(cx - 22, topY + 46, 44, 14, 5);
   ctx.fill();
@@ -1057,7 +1298,6 @@ function drawBossAurelia() {
   ctx.arc(cx + 10, topY + 53, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Núcleo vulnerable superior (objetivo para pisotón)
   const coreY = topY + 11;
   ctx.shadowColor = '#00f5d4';
   ctx.shadowBlur = 14;
@@ -1157,28 +1397,8 @@ function draw() {
     ctx.restore();
   }
 
-  for (const en of enemies) {
-    if (!en.alive) continue;
-    ctx.save();
-    ctx.translate(en.x + en.w / 2, en.y + en.h / 2);
-    ctx.rotate(Date.now() * 0.008 * Math.sign(en.vx));
-    ctx.fillStyle = '#56cfe1';
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const ang = (i * Math.PI) / 3;
-      const rx = Math.cos(ang) * 16;
-      const ry = Math.sin(ang) * 16;
-      i === 0 ? ctx.moveTo(rx, ry) : ctx.lineTo(rx, ry);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(0, 0, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
+  drawStalactites();
+  drawEnemies();
   drawBossAurelia();
 
   for (const ic of icicles) {
