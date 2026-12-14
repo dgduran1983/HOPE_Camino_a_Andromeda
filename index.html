@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HOPE: Camino a Andrómeda — Planeta Crion (1-1 a 1-3 + Aurelia)</title>
+  <title>HOPE: Camino a Andrómeda — Planeta Crion + Salto Doble</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -55,9 +55,10 @@
 
   <div class="controls-bar">
     <span><span class="key">A / D</span> o <span class="key">◀ / ▶</span> Moverse</span>
-    <span><span class="key">W</span> / <span class="key">▲</span> / <span class="key">Espacio</span> Saltar</span>
-    <span><span class="key">Shift</span> o <span class="key">K</span> Modo Orbe</span>
-    <span><span class="key">1-4</span> Saltar a sector</span>
+    <span><span class="key">W</span> / <span class="key">▲</span> / <span class="key">Espacio</span> Saltar (x2 con Alas)</span>
+    <span><span class="key">Shift</span> / <span class="key">K</span> Modo Orbe</span>
+    <span><span class="key">1-4</span> Sector</span>
+    <span><span class="key">T</span> Probar Alas</span>
     <span><span class="key">R</span> Reintentar</span>
   </div>
 
@@ -70,27 +71,66 @@ const FRICTION_NORMAL = 0.80;
 const FRICTION_ICE = 0.965;
 const LEVEL_HEIGHT = 540;
 
+// --- PROGRESIÓN PERSISTENTE DE A-17 ---
+const progress = {
+  pieces: JSON.parse(localStorage.getItem('hope_pieces') || '[]'),
+  hasDoubleJump: localStorage.getItem('hope_double_jump') === 'true'
+};
+
+function saveProgress() {
+  localStorage.setItem('hope_pieces', JSON.stringify(progress.pieces));
+  localStorage.setItem('hope_double_jump', String(progress.hasDoubleJump));
+}
+
+// --- ENTRADAS ---
 const keys = {};
+let jumpLock = false; // Evita que mantener pulsado dispare ambos saltos a la vez
+
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
     e.preventDefault();
   }
+
+  // Salto (suelo o salto doble en el aire)
+  if ((e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') && !jumpLock) {
+    jumpLock = true;
+    handleJumpInput();
+  }
+
   if (e.code === 'KeyR') restartCurrentStage();
-  if (e.code === 'Digit1') loadStage(0, 0);
+  if (e.code === 'KeyC' && gameState === 'VICTORY') {
+    // Continuar tras vencer a Aurelia ya con las Alas de luz activas
+    loadStage(0, player ? player.score : 0, 'LÚMEN: Alas de luz activas. Pulsa salto en el aire para planear más alto.');
+  }
+  if (e.code === 'KeyT') {
+    // Atajo de prueba para activar/desactivar Salto Doble
+    progress.hasDoubleJump = !progress.hasDoubleJump;
+    if (player) player.doubleJumpReady = progress.hasDoubleJump;
+    saveProgress();
+    messageTimer = 140;
+    customHint = progress.hasDoubleJump
+      ? 'PRUEBA: Salto Doble (Alas de luz) ACTIVADO.'
+      : 'PRUEBA: Salto Doble DESACTIVADO.';
+  }
+
+  if (e.code === 'Digit1') loadStage(0, player ? player.score : 0);
   if (e.code === 'Digit2') loadStage(1, player ? player.score : 0);
   if (e.code === 'Digit3') loadStage(2, player ? player.score : 0);
   if (e.code === 'Digit4') loadStage(3, player ? player.score : 0);
 });
+
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
-  if ((e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') && player && player.vy < -4) {
-    player.vy *= 0.55;
+  if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') {
+    jumpLock = false;
+    if (player && player.vy < -4) {
+      player.vy *= 0.55;
+    }
   }
 });
 
-// --- DEFINICIÓN DE SECTORES DEL MUNDO 1 (PLANETA CRION) ---
-// stageIndex: 0 = 1-1, 1 = 1-2, 2 = 1-3 (Puzle + Portal), 3 = 1-4 (Arena Aurelia)
+// --- SECTORES DEL MUNDO 1 (PLANETA CRION) ---
 const STAGES = [
   {
     id: '1-1',
@@ -103,6 +143,8 @@ const STAGES = [
       { x: 0, y: 460, w: 620, h: 80, type: 'snow' },
       { x: 240, y: 360, w: 120, h: 20, type: 'crystal' },
       { x: 430, y: 290, w: 130, h: 20, type: 'crystal' },
+      // Plataforma alta secreta alcanzable con Salto Doble
+      { x: 560, y: 175, w: 140, h: 18, type: 'crystal' },
 
       { x: 710, y: 460, w: 680, h: 80, type: 'ice' },
       { x: 860, y: 350, w: 150, h: 20, type: 'ice' },
@@ -135,715 +177,9 @@ const STAGES = [
       { x: 730, y: 350, w: 130, h: 20, type: 'crystal' },
       { x: 950, y: 290, w: 140, h: 20, type: 'ice' },
 
-      // Gran pista de hielo inferior
       { x: 1160, y: 470, w: 780, h: 70, type: 'ice' },
       { x: 1320, y: 360, w: 140, h: 20, type: 'crystal' },
       { x: 1560, y: 300, w: 150, h: 20, type: 'crystal' },
 
-      // Tramo final escalonado
       { x: 2030, y: 440, w: 150, h: 22, type: 'snow' },
-      { x: 2260, y: 380, w: 150, h: 22, type: 'ice' },
-      { x: 2490, y: 420, w: 410, h: 120, type: 'snow' }
-    ],
-    enemies: [
-      { x: 980, y: 258, w: 32, h: 32, vx: 2.1, minX: 955, maxX: 1085, alive: true },
-      { x: 1260, y: 438, w: 32, h: 32, vx: 2.9, minX: 1180, maxX: 1910, alive: true },
-      { x: 1620, y: 438, w: 32, h: 32, vx: -3.0, minX: 1180, maxX: 1910, alive: true },
-      { x: 2300, y: 348, w: 32, h: 32, vx: 2.2, minX: 2265, maxX: 2405, alive: true },
-      { x: 2580, y: 388, w: 32, h: 32, vx: -2.6, minX: 2510, maxX: 2730, alive: true }
-    ],
-    switches: [],
-    hasBoss: false
-  },
-  {
-    id: '1-3',
-    name: 'MUNDO 1-3: CÁMARA DEL PUZLE',
-    hint: 'LÚMEN: Activa los 2 interruptores de cristal para abrir el portal a Aurelia.',
-    width: 2400,
-    spawn: { x: 80, y: 360 },
-    portal: { x: 2250, y: 380, w: 46, h: 80 },
-    platforms: [
-      { x: 0, y: 460, w: 650, h: 80, type: 'snow' },
-      // Plataforma superior izquierda con Interruptor 1
-      { x: 260, y: 330, w: 180, h: 20, type: 'crystal' },
-      { x: 480, y: 240, w: 150, h: 20, type: 'ice' },
-
-      // Puente de hielo central
-      { x: 750, y: 460, w: 660, h: 80, type: 'ice' },
-      { x: 930, y: 350, w: 150, h: 20, type: 'crystal' },
-      { x: 1160, y: 270, w: 160, h: 20, type: 'crystal' },
-
-      // Plataforma derecha con Interruptor 2 + Salida al portal
-      { x: 1510, y: 460, w: 890, h: 80, type: 'snow' },
-      { x: 1680, y: 340, w: 180, h: 20, type: 'ice' },
-      { x: 1920, y: 250, w: 160, h: 20, type: 'crystal' }
-    ],
-    enemies: [
-      { x: 420, y: 428, w: 32, h: 32, vx: -2.2, minX: 220, maxX: 620, alive: true },
-      { x: 960, y: 428, w: 32, h: 32, vx: 2.8, minX: 770, maxX: 1380, alive: true },
-      { x: 1240, y: 428, w: 32, h: 32, vx: -2.8, minX: 770, maxX: 1380, alive: true },
-      { x: 1760, y: 428, w: 32, h: 32, vx: 2.6, minX: 1540, maxX: 2150, alive: true }
-    ],
-    // 2 interruptores para el puzle corto del 1-3
-    switches: [
-      { id: 1, x: 540, y: 214, w: 28, h: 26, activated: false },
-      { id: 2, x: 1986, y: 224, w: 28, h: 26, activated: false }
-    ],
-    hasBoss: false
-  },
-  {
-    id: '1-4',
-    name: 'MUNDO 1-4: AURELIA, REINA DEL FRÍO',
-    hint: 'LÚMEN: Esquiva los carámbanos en Modo Orbe y pisa su núcleo superior.',
-    width: 960,
-    spawn: { x: 90, y: 360 },
-    portal: null,
-    platforms: [
-      { x: 0, y: 460, w: 960, h: 80, type: 'snow' },
-      { x: 120, y: 330, w: 150, h: 18, type: 'crystal' },
-      { x: 690, y: 330, w: 150, h: 18, type: 'crystal' },
-      { x: 0, y: 0, w: 16, h: 540, type: 'wall' },
-      { x: 944, y: 0, w: 16, h: 540, type: 'wall' }
-    ],
-    enemies: [],
-    switches: [],
-    hasBoss: true
-  }
-];
-
-let currentStageIdx = 0;
-let player, platforms, enemies, switches, portal, boss, icicles, particles, stars, cameraX, gameState, messageTimer;
-
-function initGame() {
-  loadStage(0, 0);
-}
-
-function restartCurrentStage() {
-  const keepScore = player ? Math.max(0, player.score - 100) : 0;
-  loadStage(currentStageIdx, keepScore);
-}
-
-function loadStage(idx, carryScore = 0) {
-  currentStageIdx = idx;
-  const st = STAGES[idx];
-  cameraX = 0;
-  gameState = 'PLAYING';
-  messageTimer = 180;
-  icicles = [];
-  particles = [];
-
-  stars = Array.from({ length: 65 }, () => ({
-    x: Math.random() * st.width,
-    y: Math.random() * 310,
-    size: Math.random() * 2 + 1,
-    alpha: Math.random() * 0.7 + 0.3
-  }));
-
-  player = {
-    x: st.spawn.x,
-    y: st.spawn.y,
-    w: 30,
-    h: 44,
-    normalH: 44,
-    orbH: 28,
-    vx: 0,
-    vy: 0,
-    speed: 0.95,
-    maxSpeed: 5.2,
-    orbMaxSpeed: 8.2,
-    jumpForce: -13.2,
-    grounded: false,
-    onIce: false,
-    facing: 1,
-    isOrb: false,
-    orbEnergy: 100,
-    maxOrbEnergy: 100,
-    orbOverheated: false,
-    hp: 3,
-    maxHp: 3,
-    invuln: 0,
-    score: carryScore
-  };
-
-  platforms = st.platforms.map(p => ({ ...p }));
-  enemies = st.enemies.map(e => ({ ...e }));
-  switches = st.switches.map(s => ({ ...s }));
-  portal = st.portal ? { ...st.portal } : null;
-
-  boss = st.hasBoss ? {
-    active: true,
-    alive: true,
-    x: 720,
-    y: 365,
-    w: 76,
-    h: 95,
-    vx: -2.2,
-    vy: 0,
-    hp: 6,
-    maxHp: 6,
-    phase: 1,
-    timer: 0,
-    hurtTimer: 0,
-    arenaMinX: 24,
-    arenaMaxX: 936
-  } : null;
-}
-
-function rectsOverlap(a, b) {
-  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-}
-
-function spawnParticles(x, y, color, count = 12) {
-  for (let i = 0; i < count; i++) {
-    particles.push({
-      x, y,
-      vx: (Math.random() - 0.5) * 7,
-      vy: (Math.random() - 0.8) * 7,
-      life: 25 + Math.random() * 15,
-      color,
-      size: Math.random() * 4 + 2
-    });
-  }
-}
-
-function damagePlayer() {
-  if (player.invuln > 0 || gameState !== 'PLAYING') return;
-  player.hp--;
-  player.invuln = 75;
-  player.vy = -8;
-  player.vx = -player.facing * 5;
-  spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ff4d6d', 18);
-  if (player.hp <= 0) {
-    gameState = 'GAMEOVER';
-  }
-}
-
-function isPortalUnlocked() {
-  if (!portal) return false;
-  return switches.every(s => s.activated);
-}
-
-function update() {
-  if (messageTimer > 0) messageTimer--;
-
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.x += p.vx;
-    p.y += p.vy;
-    p.vy += 0.25;
-    p.life--;
-    if (p.life <= 0) particles.splice(i, 1);
-  }
-
-  if (gameState !== 'PLAYING') return;
-  if (player.invuln > 0) player.invuln--;
-
-  // --- MODO ORBE ---
-  const wantOrb = keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyK'];
-  if (wantOrb && !player.orbOverheated && player.orbEnergy > 0) {
-    if (!player.isOrb) {
-      player.y += (player.normalH - player.orbH);
-      player.h = player.orbH;
-      player.isOrb = true;
-    }
-    player.orbEnergy -= 0.75;
-    if (player.orbEnergy <= 0) {
-      player.orbEnergy = 0;
-      player.orbOverheated = true;
-      player.isOrb = false;
-      player.y -= (player.normalH - player.orbH);
-      player.h = player.normalH;
-    }
-  } else {
-    if (player.isOrb) {
-      player.y -= (player.normalH - player.orbH);
-      player.h = player.normalH;
-      player.isOrb = false;
-    }
-    player.orbEnergy = Math.min(player.maxOrbEnergy, player.orbEnergy + 0.45);
-    if (player.orbOverheated && player.orbEnergy >= 35) {
-      player.orbOverheated = false;
-    }
-  }
-
-  // --- MOVIMIENTO HORIZONTAL ---
-  const moveLeft = keys['ArrowLeft'] || keys['KeyA'];
-  const moveRight = keys['ArrowRight'] || keys['KeyD'];
-  const accel = player.onIce ? player.speed * 0.45 : player.speed;
-  const maxSpd = player.isOrb ? player.orbMaxSpeed : player.maxSpeed;
-
-  if (moveLeft) {
-    player.vx -= accel;
-    player.facing = -1;
-  }
-  if (moveRight) {
-    player.vx += accel;
-    player.facing = 1;
-  }
-
-  if (player.isOrb && Math.abs(player.vx) < 4.5 && (moveLeft || moveRight)) {
-    player.vx = player.facing * 5.5;
-  }
-
-  if (!moveLeft && !moveRight) {
-    player.vx *= player.onIce ? FRICTION_ICE : FRICTION_NORMAL;
-  }
-  if (player.vx > maxSpd) player.vx = maxSpd;
-  if (player.vx < -maxSpd) player.vx = -maxSpd;
-  if (Math.abs(player.vx) < 0.08) player.vx = 0;
-
-  // --- SALTO ---
-  const jumpPressed = keys['Space'] || keys['ArrowUp'] || keys['KeyW'];
-  if (jumpPressed && player.grounded) {
-    player.vy = player.jumpForce;
-    player.grounded = false;
-    player.onIce = false;
-    spawnParticles(player.x + player.w / 2, player.y + player.h, '#00f0ff', 6);
-  }
-
-  // --- COLISIONES ---
-  const st = STAGES[currentStageIdx];
-  player.x += player.vx;
-  if (player.x < 0) player.x = 0;
-
-  for (const plat of platforms) {
-    if (rectsOverlap(player, plat)) {
-      if (player.vx > 0) player.x = plat.x - player.w;
-      else if (player.vx < 0) player.x = plat.x + plat.w;
-      player.vx = 0;
-    }
-  }
-
-  player.vy += GRAVITY;
-  player.y += player.vy;
-  player.grounded = false;
-  player.onIce = false;
-
-  for (const plat of platforms) {
-    if (rectsOverlap(player, plat)) {
-      if (player.vy > 0) {
-        player.y = plat.y - player.h;
-        player.vy = 0;
-        player.grounded = true;
-        player.onIce = (plat.type === 'ice');
-      } else if (player.vy < 0) {
-        player.y = plat.y + plat.h;
-        player.vy = 0;
-      }
-    }
-  }
-
-  if (player.y > LEVEL_HEIGHT + 40) {
-    player.hp = 0;
-    gameState = 'GAMEOVER';
-  }
-
-  // --- INTERRUPTORES DEL PUZLE (NIVEL 1-3) ---
-  for (const sw of switches) {
-    if (!sw.activated && rectsOverlap(player, sw)) {
-      sw.activated = true;
-      player.score += 250;
-      spawnParticles(sw.x + sw.w / 2, sw.y + sw.h / 2, '#ffd166', 20);
-      if (isPortalUnlocked()) {
-        messageTimer = 150;
-      }
-    }
-  }
-
-  // --- PORTAL DE AVANCE DE NIVEL ---
-  if (portal && isPortalUnlocked() && rectsOverlap(player, portal)) {
-    player.score += 300;
-    loadStage(currentStageIdx + 1, player.score);
-    return;
-  }
-
-  // --- ENEMIGOS COMUNES: CRISTAL RODANTE ---
-  for (const en of enemies) {
-    if (!en.alive) continue;
-    en.x += en.vx;
-    if (en.x <= en.minX || en.x + en.w >= en.maxX) en.vx *= -1;
-
-    if (rectsOverlap(player, en)) {
-      const isStomping = player.vy > 0 && (player.y + player.h - player.vy) <= en.y + 14;
-      if (isStomping || player.isOrb) {
-        en.alive = false;
-        player.score += 100;
-        if (isStomping && !player.isOrb) player.vy = -10.5;
-        spawnParticles(en.x + en.w / 2, en.y + en.h / 2, '#5ce1e6', 16);
-      } else {
-        damagePlayer();
-      }
-    }
-  }
-
-  // --- SUBJEFE 1: AURELIA (NIVEL 1-4) ---
-  if (boss && boss.active && boss.alive) {
-    if (boss.hurtTimer > 0) boss.hurtTimer--;
-    boss.phase = boss.hp <= 3 ? 2 : 1;
-    boss.timer++;
-
-    const spdMult = boss.phase === 2 ? 1.45 : 1.0;
-    boss.x += boss.vx * spdMult;
-    if (boss.x <= boss.arenaMinX + 20) {
-      boss.x = boss.arenaMinX + 20;
-      boss.vx = Math.abs(boss.vx);
-    }
-    if (boss.x + boss.w >= boss.arenaMaxX - 20) {
-      boss.x = boss.arenaMaxX - 20 - boss.w;
-      boss.vx = -Math.abs(boss.vx);
-    }
-
-    const shootInterval = boss.phase === 2 ? 65 : 95;
-    if (boss.timer % shootInterval === 0) {
-      const dirToPlayer = player.x < boss.x ? -1 : 1;
-      icicles.push({
-        x: boss.x + boss.w / 2,
-        y: boss.y + 30,
-        w: 22,
-        h: 10,
-        vx: dirToPlayer * (boss.phase === 2 ? 6.2 : 4.6),
-        vy: 0
-      });
-      if (boss.phase === 2) {
-        icicles.push({
-          x: boss.x + boss.w / 2,
-          y: boss.y + 15,
-          w: 18,
-          h: 12,
-          vx: dirToPlayer * 3.8,
-          vy: -6.5
-        });
-      }
-    }
-
-    if (rectsOverlap(player, boss)) {
-      const stompBoss = player.vy > 0 && (player.y + player.h - player.vy) <= boss.y + 24;
-      if (stompBoss && boss.hurtTimer === 0) {
-        boss.hp--;
-        boss.hurtTimer = 45;
-        player.vy = -12.5;
-        player.vx = (player.x < boss.x ? -1 : 1) * 5;
-        spawnParticles(boss.x + boss.w / 2, boss.y + 15, '#00f0ff', 22);
-        if (boss.hp <= 0) {
-          boss.alive = false;
-          player.score += 1000;
-          gameState = 'VICTORY';
-          spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#ffd166', 45);
-        }
-      } else {
-        damagePlayer();
-      }
-    }
-  }
-
-  // --- CARÁMBANOS ---
-  for (let i = icicles.length - 1; i >= 0; i--) {
-    const ic = icicles[i];
-    ic.x += ic.vx;
-    ic.y += ic.vy;
-    if (ic.vy !== 0) ic.vy += 0.22;
-
-    if (rectsOverlap(player, ic)) {
-      damagePlayer();
-      spawnParticles(ic.x, ic.y, '#a8f9ff', 10);
-      icicles.splice(i, 1);
-      continue;
-    }
-
-    if (ic.x < -50 || ic.x > st.width + 50 || ic.y > LEVEL_HEIGHT) {
-      icicles.splice(i, 1);
-    }
-  }
-
-  // --- CÁMARA ---
-  if (st.hasBoss) {
-    cameraX = 0;
-  } else {
-    const targetCam = player.x - canvas.width * 0.35;
-    cameraX = Math.max(0, Math.min(st.width - canvas.width, targetCam));
-  }
-}
-
-function draw() {
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  skyGrad.addColorStop(0, '#071124');
-  skyGrad.addColorStop(0.6, '#102847');
-  skyGrad.addColorStop(1, '#1b436b');
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.fillStyle = 'rgba(0, 255, 195, 0.07)';
-  ctx.beginPath();
-  ctx.ellipse(480, 120, 420, 55, -0.06, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.save();
-  ctx.translate(-cameraX, 0);
-
-  for (const s of stars) {
-    ctx.fillStyle = `rgba(220, 245, 255, ${s.alpha})`;
-    ctx.fillRect(s.x + cameraX * 0.3, s.y, s.size, s.size);
-  }
-
-  // Plataformas
-  for (const plat of platforms) {
-    if (plat.type === 'wall') {
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.22)';
-      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-      continue;
-    }
-    if (plat.type === 'snow') {
-      ctx.fillStyle = '#233b5d';
-      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-      ctx.fillStyle = '#e8f6ff';
-      ctx.fillRect(plat.x, plat.y, plat.w, 10);
-    } else if (plat.type === 'ice') {
-      ctx.fillStyle = '#3898c7';
-      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-      ctx.fillStyle = '#9beeff';
-      ctx.fillRect(plat.x, plat.y, plat.w, 8);
-    } else if (plat.type === 'crystal') {
-      ctx.fillStyle = '#4cc9f0';
-      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-      ctx.strokeStyle = '#caf0f8';
-      ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
-    }
-  }
-
-  // Interruptores del puzle
-  for (const sw of switches) {
-    ctx.fillStyle = sw.activated ? '#ffd166' : '#ff595e';
-    ctx.fillRect(sw.x, sw.y, sw.w, sw.h);
-    ctx.strokeStyle = '#ffffff';
-    ctx.strokeRect(sw.x, sw.y, sw.w, sw.h);
-  }
-
-  // Portal de fin de nivel
-  if (portal) {
-    const unlocked = isPortalUnlocked();
-    ctx.save();
-    ctx.strokeStyle = unlocked ? '#00f5d4' : '#64748b';
-    ctx.fillStyle = unlocked ? 'rgba(0, 245, 212, 0.25)' : 'rgba(100, 116, 139, 0.15)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(portal.x, portal.y, portal.w, portal.h, 12);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Enemigos Cristal Rodante
-  for (const en of enemies) {
-    if (!en.alive) continue;
-    ctx.save();
-    ctx.translate(en.x + en.w / 2, en.y + en.h / 2);
-    ctx.rotate(Date.now() * 0.008 * Math.sign(en.vx));
-    ctx.fillStyle = '#56cfe1';
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const ang = (i * Math.PI) / 3;
-      const rx = Math.cos(ang) * 16;
-      const ry = Math.sin(ang) * 16;
-      i === 0 ? ctx.moveTo(rx, ry) : ctx.lineTo(rx, ry);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(0, 0, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Subjefe Aurelia
-  if (boss && boss.alive) {
-    ctx.save();
-    if (boss.hurtTimer > 0 && Math.floor(boss.hurtTimer / 4) % 2 === 0) {
-      ctx.globalAlpha = 0.5;
-    }
-    ctx.fillStyle = boss.phase === 2 ? '#7209b7' : '#3a86ff';
-    ctx.beginPath();
-    ctx.arc(boss.x + boss.w / 2, boss.y + 45, 38, Math.PI, 0);
-    ctx.lineTo(boss.x + boss.w, boss.y + 75);
-    ctx.lineTo(boss.x, boss.y + 75);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = '#bde0fe';
-    ctx.lineWidth = 4;
-    const legOffset = Math.sin(Date.now() * 0.015) * 6;
-    ctx.beginPath();
-    ctx.moveTo(boss.x + 12, boss.y + 70);
-    ctx.lineTo(boss.x - 8, boss.y + 95 + legOffset);
-    ctx.moveTo(boss.x + boss.w - 12, boss.y + 70);
-    ctx.lineTo(boss.x + boss.w + 8, boss.y + 95 - legOffset);
-    ctx.stroke();
-
-    ctx.fillStyle = '#00f5d4';
-    ctx.beginPath();
-    ctx.arc(boss.x + boss.w / 2, boss.y + 12, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Carámbanos
-  for (const ic of icicles) {
-    ctx.fillStyle = '#caf0f8';
-    ctx.beginPath();
-    ctx.moveTo(ic.x, ic.y + ic.h / 2);
-    ctx.lineTo(ic.x + ic.w, ic.y);
-    ctx.lineTo(ic.x + ic.w, ic.y + ic.h);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // A-17
-  if (!(player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0)) {
-    if (player.isOrb) {
-      const cx = player.x + player.w / 2;
-      const cy = player.y + player.h / 2;
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.35)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 19, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#00f0ff';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(player.x + 4, player.y + 12, player.w - 8, player.h - 12);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(player.x + 6, player.y, player.w - 12, 13);
-      ctx.fillStyle = '#00f0ff';
-      const visorX = player.facing === 1 ? player.x + 15 : player.x + 7;
-      ctx.fillRect(visorX, player.y + 4, 8, 4);
-      ctx.beginPath();
-      ctx.arc(player.x + player.w / 2, player.y + 22, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  for (const p of particles) {
-    ctx.fillStyle = p.color;
-    ctx.fillRect(p.x, p.y, p.size, p.size);
-  }
-
-  ctx.restore();
-  drawHUD();
-}
-
-function drawHUD() {
-  const st = STAGES[currentStageIdx];
-
-  ctx.fillStyle = 'rgba(7, 15, 30, 0.78)';
-  ctx.fillRect(14, 14, 285, 76);
-  ctx.strokeStyle = '#1e3a5f';
-  ctx.strokeRect(14, 14, 285, 76);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 13.5px sans-serif';
-  ctx.fillText(`A-17  |  ${st.name}`, 26, 34);
-
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '12px sans-serif';
-  ctx.fillText('ENERGÍA:', 26, 55);
-  for (let i = 0; i < player.maxHp; i++) {
-    ctx.fillStyle = i < player.hp ? '#00f0ff' : '#1e293b';
-    ctx.fillRect(88 + i * 24, 44, 18, 12);
-  }
-
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillText('ORBE:', 26, 76);
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(88, 66, 150, 10);
-  ctx.fillStyle = player.orbOverheated ? '#ff4d6d' : '#00f0ff';
-  ctx.fillRect(88, 66, (player.orbEnergy / player.maxOrbEnergy) * 150, 10);
-
-  // Estado del puzle si hay interruptores
-  if (switches.length > 0) {
-    const activeCount = switches.filter(s => s.activated).length;
-    ctx.fillStyle = 'rgba(7, 15, 30, 0.78)';
-    ctx.fillRect(312, 14, 220, 34);
-    ctx.strokeStyle = activeCount === switches.length ? '#00f5d4' : '#ffd166';
-    ctx.strokeRect(312, 14, 220, 34);
-    ctx.fillStyle = activeCount === switches.length ? '#00f5d4' : '#ffd166';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(`INTERRUPTORES: ${activeCount} / ${switches.length}`, 326, 36);
-  }
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.fillText(`PUNTOS: ${player.score}`, canvas.width - 145, 34);
-
-  if (boss && boss.active && boss.alive) {
-    const bw = 360;
-    const bx = (canvas.width - bw) / 2;
-    ctx.fillStyle = 'rgba(7, 15, 30, 0.85)';
-    ctx.fillRect(bx - 10, 14, bw + 20, 44);
-    ctx.fillStyle = '#e0fbfc';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('SUBJEFE: AURELIA, REINA DEL FRÍO (Pisa su núcleo superior)', bx, 31);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(bx, 38, bw, 12);
-    ctx.fillStyle = boss.phase === 2 ? '#b5179e' : '#3a86ff';
-    ctx.fillRect(bx, 38, (boss.hp / boss.maxHp) * bw, 12);
-  }
-
-  if (messageTimer > 0 && gameState === 'PLAYING') {
-    const text = (switches.length > 0 && isPortalUnlocked())
-      ? 'LÚMEN: ¡Interruptores activos! Avanza hacia el portal verde.'
-      : st.hint;
-    ctx.fillStyle = 'rgba(7, 15, 30, 0.82)';
-    ctx.fillRect(190, 106, 580, 36);
-    ctx.strokeStyle = '#00f0ff';
-    ctx.strokeRect(190, 106, 580, 36);
-    ctx.fillStyle = '#00f0ff';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(text, canvas.width / 2, 129);
-    ctx.textAlign = 'left';
-  }
-
-  if (gameState === 'GAMEOVER' || gameState === 'VICTORY') {
-    ctx.fillStyle = 'rgba(5, 10, 20, 0.82)';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = 'center';
-
-    if (gameState === 'VICTORY') {
-      ctx.fillStyle = '#ffd166';
-      ctx.font = 'bold 34px sans-serif';
-      ctx.fillText('¡PIEZA 1 OBTENIDA: CRISTAL SOLAR DEL ALBA!', canvas.width / 2, 220);
-      ctx.fillStyle = '#00f0ff';
-      ctx.font = '18px sans-serif';
-      ctx.fillText('Power-up desbloqueado: SALTO DOBLE (Alas de luz)', canvas.width / 2, 260);
-    } else {
-      ctx.fillStyle = '#ff4d6d';
-      ctx.font = 'bold 36px sans-serif';
-      ctx.fillText('UNIDAD A-17 DESACTIVADA', canvas.width / 2, 230);
-    }
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '16px sans-serif';
-    ctx.fillText('Presiona [ R ] para reintentar el sector', canvas.width / 2, 310);
-    ctx.textAlign = 'left';
-  }
-}
-
-function loop() {
-  update();
-  draw();
-  requestAnimationFrame(loop);
-}
-
-initGame();
-loop();
-</script>
-</body>
-</html>
+      { x:
