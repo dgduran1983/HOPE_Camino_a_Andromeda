@@ -71,18 +71,45 @@ const FRICTION_NORMAL = 0.80;
 const FRICTION_ICE = 0.965;
 const LEVEL_HEIGHT = 540;
 
-// --- PROGRESIÓN PERSISTENTE DE A-17 ---
-const progress = {
-  pieces: JSON.parse(localStorage.getItem('hope_pieces') || '[]'),
-  hasDoubleJump: localStorage.getItem('hope_double_jump') === 'true'
-};
-
-function saveProgress() {
-  localStorage.setItem('hope_pieces', JSON.stringify(progress.pieces));
-  localStorage.setItem('hope_double_jump', String(progress.hasDoubleJump));
+// Helper compatible con cualquier navegador (evita fallos de ctx.roundRect)
+function drawRoundedRect(x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
 }
 
-// --- DATOS DE LOS 5 MUNDOS (SELECTOR) ---
+// --- PROGRESIÓN PERSISTENTE DE A-17 ---
+const progress = {
+  pieces: [],
+  hasDoubleJump: false
+};
+
+try {
+  progress.pieces = JSON.parse(localStorage.getItem('hope_pieces') || '[]');
+  progress.hasDoubleJump = localStorage.getItem('hope_double_jump') === 'true';
+} catch (err) {
+  progress.pieces = [];
+  progress.hasDoubleJump = false;
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem('hope_pieces', JSON.stringify(progress.pieces));
+    localStorage.setItem('hope_double_jump', String(progress.hasDoubleJump));
+  } catch (err) {
+    // Ignorar si localStorage está restringido
+  }
+}
+
 const WORLDS_INFO = [
   { num: 1, name: 'Helada (Crion)', status: 'JUGABLE', unlocked: true, startStage: 0 },
   { num: 2, name: 'Volcánico (Vulkar)', status: 'PRÓXIMO', unlocked: false, startStage: 0 },
@@ -91,7 +118,6 @@ const WORLDS_INFO = [
   { num: 5, name: 'Fortaleza (Umbral)', status: 'PRÓXIMO', unlocked: false, startStage: 0 }
 ];
 
-// --- SECTORES DEL MUNDO 1 (PLANETA CRION) ---
 const STAGES = [
   {
     id: '1-1',
@@ -211,8 +237,6 @@ const STAGES = [
   }
 ];
 
-// --- ESTADOS DE PANTALLA ---
-// 'TITLE', 'WORLD_SELECT', 'STAGE_CARD', 'PLAYING', 'VICTORY', 'GAMEOVER'
 let screenState = 'TITLE';
 let selectedWorldIdx = 0;
 let currentStageIdx = 0;
@@ -223,7 +247,6 @@ let pendingOverrideHint = '';
 let player, platforms, enemies, switches, portal, boss, icicles, particles, stars, cameraX, messageTimer, customHint;
 let jumpLock = false;
 
-// --- ENTRADAS ---
 const keys = {};
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
@@ -231,7 +254,6 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
 
-  // Navegación en Pantalla de Inicio
   if (screenState === 'TITLE') {
     if (e.code === 'Enter' || e.code === 'Space') {
       prepareStageCard(0, 0, '');
@@ -241,7 +263,6 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  // Navegación en Selector de Mundos
   if (screenState === 'WORLD_SELECT') {
     if (e.code === 'ArrowRight' || e.code === 'KeyD') {
       selectedWorldIdx = (selectedWorldIdx + 1) % WORLDS_INFO.length;
@@ -265,7 +286,6 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  // Tarjeta breve entre niveles: permite saltar la espera con Enter o Espacio
   if (screenState === 'STAGE_CARD') {
     if (e.code === 'Enter' || e.code === 'Space') {
       activateStage(currentStageIdx, pendingScore, pendingOverrideHint);
@@ -273,14 +293,12 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  // Abrir selector de mundos durante la partida
   if (e.code === 'KeyM' && (screenState === 'PLAYING' || screenState === 'VICTORY' || screenState === 'GAMEOVER')) {
     selectedWorldIdx = 0;
     screenState = 'WORLD_SELECT';
     return;
   }
 
-  // Salto (suelo o salto doble en el aire)
   if ((e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') && !jumpLock) {
     jumpLock = true;
     handleJumpInput();
@@ -315,7 +333,7 @@ function prepareStageCard(stageIdx, carryScore = 0, overrideHint = '') {
   currentStageIdx = stageIdx;
   pendingScore = carryScore;
   pendingOverrideHint = overrideHint;
-  stageCardTimer = 135; // ~2.25 segundos a 60fps
+  stageCardTimer = 135;
   screenState = 'STAGE_CARD';
 }
 
@@ -758,8 +776,7 @@ function draw() {
     ctx.strokeStyle = unlocked ? '#00f5d4' : '#64748b';
     ctx.fillStyle = unlocked ? 'rgba(0, 245, 212, 0.25)' : 'rgba(100, 116, 139, 0.15)';
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(portal.x, portal.y, portal.w, portal.h, 12);
+    drawRoundedRect(portal.x, portal.y, portal.w, portal.h, 12);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
@@ -898,7 +915,6 @@ function drawTitleScreen() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Halo del Vacío Eterno al fondo
   ctx.strokeStyle = 'rgba(0, 240, 255, 0.22)';
   ctx.lineWidth = 4;
   ctx.beginPath();
@@ -918,12 +934,10 @@ function drawTitleScreen() {
   ctx.font = '15px sans-serif';
   ctx.fillText('El Vacío Eterno amenaza Andrómeda. Recupera las 5 piezas del cañón HOPE.', canvas.width / 2, 225);
 
-  // Caja de acción
   ctx.fillStyle = 'rgba(0, 240, 255, 0.14)';
   ctx.strokeStyle = '#00f0ff';
   ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(canvas.width / 2 - 190, 275, 380, 48, 8);
+  drawRoundedRect(canvas.width / 2 - 190, 275, 380, 48, 8);
   ctx.fill();
   ctx.stroke();
 
@@ -968,8 +982,7 @@ function drawWorldSelectScreen() {
     ctx.fillStyle = w.unlocked ? '#102847' : '#0b1629';
     ctx.strokeStyle = isSel ? '#ffd166' : (w.unlocked ? '#00f0ff' : '#1e293b');
     ctx.lineWidth = isSel ? 3 : 1.5;
-    ctx.beginPath();
-    ctx.roundRect(x, y, cardW, h, 8);
+    drawRoundedRect(x, y, cardW, h, 8);
     ctx.fill();
     ctx.stroke();
 
