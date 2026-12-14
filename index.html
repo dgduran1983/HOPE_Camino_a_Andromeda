@@ -33,7 +33,7 @@
       font-size: 12.5px;
       color: #8ab4d8;
       display: flex;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
       justify-content: center;
     }
@@ -55,9 +55,10 @@
 
   <div class="controls-bar">
     <span><span class="key">A / D</span> o <span class="key">◀ / ▶</span> Moverse</span>
-    <span><span class="key">W</span> / <span class="key">▲</span> / <span class="key">Espacio</span> Saltar (x2 con Alas)</span>
+    <span><span class="key">W</span> / <span class="key">▲</span> / <span class="key">Espacio</span> Saltar (x2 Alas)</span>
     <span><span class="key">Shift</span> / <span class="key">K</span> Modo Orbe</span>
-    <span><span class="key">M</span> Selector de Mundos</span>
+    <span><span class="key">M</span> Mundos</span>
+    <span><span class="key">S</span> Audio</span>
     <span><span class="key">T</span> Probar Alas</span>
     <span><span class="key">R</span> Reintentar</span>
   </div>
@@ -71,7 +72,85 @@ const FRICTION_NORMAL = 0.80;
 const FRICTION_ICE = 0.965;
 const LEVEL_HEIGHT = 540;
 
-// Helper compatible con cualquier navegador (evita fallos de ctx.roundRect)
+// --- MOTOR DE AUDIO RETRO (WEB AUDIO API SIN ARCHIVOS EXTERNOS) ---
+let audioCtx = null;
+let soundEnabled = true;
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.12, delay = 0) {
+  if (!soundEnabled) return;
+  initAudio();
+  if (!audioCtx) return;
+
+  const now = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqStart, now);
+  if (freqEnd !== freqStart) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+  }
+
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+const SFX = {
+  jump() {
+    playTone(240, 520, 0.14, 'square', 0.08);
+  },
+  doubleJump() {
+    playTone(420, 880, 0.16, 'triangle', 0.11);
+    playTone(620, 1040, 0.14, 'sine', 0.08, 0.04);
+  },
+  orbStart() {
+    playTone(180, 460, 0.12, 'sawtooth', 0.07);
+  },
+  stomp() {
+    playTone(320, 110, 0.12, 'square', 0.11);
+    playTone(480, 680, 0.09, 'triangle', 0.08, 0.05);
+  },
+  switchOn() {
+    playTone(523.25, 523.25, 0.09, 'triangle', 0.11);
+    playTone(783.99, 783.99, 0.16, 'triangle', 0.11, 0.08);
+  },
+  icicle() {
+    playTone(760, 290, 0.11, 'sine', 0.05);
+  },
+  hurt() {
+    playTone(210, 65, 0.26, 'sawtooth', 0.15);
+  },
+  bossHit() {
+    playTone(190, 90, 0.18, 'square', 0.14);
+    playTone(580, 320, 0.15, 'triangle', 0.1, 0.04);
+  },
+  victory() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, i) => playTone(n, n, 0.22, 'triangle', 0.12, i * 0.11));
+  },
+  menu() {
+    playTone(440, 660, 0.08, 'sine', 0.08);
+  }
+};
+
+// Helper compatible con cualquier navegador
 function drawRoundedRect(x, y, w, h, r) {
   const radius = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -105,9 +184,7 @@ function saveProgress() {
   try {
     localStorage.setItem('hope_pieces', JSON.stringify(progress.pieces));
     localStorage.setItem('hope_double_jump', String(progress.hasDoubleJump));
-  } catch (err) {
-    // Ignorar si localStorage está restringido
-  }
+  } catch (err) {}
 }
 
 const WORLDS_INFO = [
@@ -254,10 +331,18 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
 
+  if (e.code === 'KeyS') {
+    soundEnabled = !soundEnabled;
+    if (soundEnabled) SFX.menu();
+    return;
+  }
+
   if (screenState === 'TITLE') {
     if (e.code === 'Enter' || e.code === 'Space') {
+      SFX.menu();
       prepareStageCard(0, 0, '');
     } else if (e.code === 'KeyM') {
+      SFX.menu();
       screenState = 'WORLD_SELECT';
     }
     return;
@@ -265,22 +350,30 @@ window.addEventListener('keydown', (e) => {
 
   if (screenState === 'WORLD_SELECT') {
     if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      SFX.menu();
       selectedWorldIdx = (selectedWorldIdx + 1) % WORLDS_INFO.length;
     } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      SFX.menu();
       selectedWorldIdx = (selectedWorldIdx - 1 + WORLDS_INFO.length) % WORLDS_INFO.length;
     } else if (e.code === 'Escape' || e.code === 'KeyM') {
+      SFX.menu();
       screenState = 'TITLE';
     } else if (e.code === 'Enter' || e.code === 'Space') {
       if (WORLDS_INFO[selectedWorldIdx].unlocked) {
+        SFX.menu();
         prepareStageCard(0, 0, '');
       }
     } else if (e.code === 'Digit1') {
+      SFX.menu();
       prepareStageCard(0, player ? player.score : 0, '');
     } else if (e.code === 'Digit2') {
+      SFX.menu();
       prepareStageCard(1, player ? player.score : 0, '');
     } else if (e.code === 'Digit3') {
+      SFX.menu();
       prepareStageCard(2, player ? player.score : 0, '');
     } else if (e.code === 'Digit4') {
+      SFX.menu();
       prepareStageCard(3, player ? player.score : 0, '');
     }
     return;
@@ -294,6 +387,7 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.code === 'KeyM' && (screenState === 'PLAYING' || screenState === 'VICTORY' || screenState === 'GAMEOVER')) {
+    SFX.menu();
     selectedWorldIdx = 0;
     screenState = 'WORLD_SELECT';
     return;
@@ -306,12 +400,14 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'KeyR') restartCurrentStage();
   if (e.code === 'KeyC' && screenState === 'VICTORY') {
+    SFX.menu();
     prepareStageCard(0, player ? player.score : 0, 'LÚMEN: Alas de luz activas. Pulsa salto en el aire para volar más alto.');
   }
   if (e.code === 'KeyT') {
     progress.hasDoubleJump = !progress.hasDoubleJump;
     if (player) player.doubleJumpReady = progress.hasDoubleJump;
     saveProgress();
+    SFX.menu();
     messageTimer = 140;
     customHint = progress.hasDoubleJump
       ? 'PRUEBA: Salto Doble (Alas de luz) ACTIVADO.'
@@ -377,6 +473,7 @@ function activateStage(idx, carryScore = 0, overrideHint = '') {
     onIce: false,
     doubleJumpReady: progress.hasDoubleJump,
     wingsTimer: 0,
+    runCycle: 0,
     facing: 1,
     isOrb: false,
     orbEnergy: 100,
@@ -398,7 +495,7 @@ function activateStage(idx, carryScore = 0, overrideHint = '') {
     alive: true,
     x: 720,
     y: 365,
-    w: 76,
+    w: 84,
     h: 95,
     vx: -2.2,
     vy: 0,
@@ -420,11 +517,13 @@ function handleJumpInput() {
     player.grounded = false;
     player.onIce = false;
     player.doubleJumpReady = progress.hasDoubleJump;
+    SFX.jump();
     spawnParticles(player.x + player.w / 2, player.y + player.h, '#00f0ff', 6);
   } else if (progress.hasDoubleJump && player.doubleJumpReady) {
     player.vy = player.doubleJumpForce;
     player.doubleJumpReady = false;
     player.wingsTimer = 28;
+    SFX.doubleJump();
     spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#72efdd', 18);
   }
 }
@@ -452,6 +551,7 @@ function damagePlayer() {
   player.invuln = 75;
   player.vy = -8;
   player.vx = -player.facing * 5;
+  SFX.hurt();
   spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ff4d6d', 18);
   if (player.hp <= 0) {
     screenState = 'GAMEOVER';
@@ -494,8 +594,12 @@ function update() {
       player.y += (player.normalH - player.orbH);
       player.h = player.orbH;
       player.isOrb = true;
+      SFX.orbStart();
     }
     player.orbEnergy -= 0.75;
+    if (Math.random() < 0.35) {
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#00f0ff', 1);
+    }
     if (player.orbEnergy <= 0) {
       player.orbEnergy = 0;
       player.orbOverheated = true;
@@ -540,6 +644,12 @@ function update() {
   if (player.vx < -maxSpd) player.vx = -maxSpd;
   if (Math.abs(player.vx) < 0.08) player.vx = 0;
 
+  if (player.grounded && Math.abs(player.vx) > 0.4) {
+    player.runCycle += Math.abs(player.vx) * 0.14;
+  } else {
+    player.runCycle = 0;
+  }
+
   const st = STAGES[currentStageIdx];
   player.x += player.vx;
   if (player.x < 0) player.x = 0;
@@ -574,6 +684,7 @@ function update() {
 
   if (player.y > LEVEL_HEIGHT + 40) {
     player.hp = 0;
+    SFX.hurt();
     screenState = 'GAMEOVER';
   }
 
@@ -581,6 +692,7 @@ function update() {
     if (!sw.activated && rectsOverlap(player, sw)) {
       sw.activated = true;
       player.score += 250;
+      SFX.switchOn();
       spawnParticles(sw.x + sw.w / 2, sw.y + sw.h / 2, '#ffd166', 20);
       if (isPortalUnlocked()) {
         customHint = 'LÚMEN: ¡Interruptores activos! Avanza hacia el portal verde.';
@@ -591,6 +703,7 @@ function update() {
 
   if (portal && isPortalUnlocked() && rectsOverlap(player, portal)) {
     player.score += 300;
+    SFX.switchOn();
     prepareStageCard(currentStageIdx + 1, player.score, '');
     return;
   }
@@ -605,6 +718,7 @@ function update() {
       if (isStomping || player.isOrb) {
         en.alive = false;
         player.score += 100;
+        SFX.stomp();
         if (isStomping && !player.isOrb) {
           player.vy = -10.5;
           player.doubleJumpReady = progress.hasDoubleJump;
@@ -634,11 +748,12 @@ function update() {
 
     const shootInterval = boss.phase === 2 ? 65 : 95;
     if (boss.timer % shootInterval === 0) {
+      SFX.icicle();
       const dirToPlayer = player.x < boss.x ? -1 : 1;
       icicles.push({
         x: boss.x + boss.w / 2,
-        y: boss.y + 30,
-        w: 22,
+        y: boss.y + 34,
+        w: 24,
         h: 10,
         vx: dirToPlayer * (boss.phase === 2 ? 6.2 : 4.6),
         vy: 0
@@ -646,8 +761,8 @@ function update() {
       if (boss.phase === 2) {
         icicles.push({
           x: boss.x + boss.w / 2,
-          y: boss.y + 15,
-          w: 18,
+          y: boss.y + 18,
+          w: 20,
           h: 12,
           vx: dirToPlayer * 3.8,
           vy: -6.5
@@ -656,7 +771,7 @@ function update() {
     }
 
     if (rectsOverlap(player, boss)) {
-      const stompBoss = player.vy > 0 && (player.y + player.h - player.vy) <= boss.y + 24;
+      const stompBoss = player.vy > 0 && (player.y + player.h - player.vy) <= boss.y + 26;
       if (stompBoss && boss.hurtTimer === 0) {
         boss.hp--;
         boss.hurtTimer = 45;
@@ -670,8 +785,11 @@ function update() {
           if (!progress.pieces.includes(1)) progress.pieces.push(1);
           progress.hasDoubleJump = true;
           saveProgress();
+          SFX.victory();
           screenState = 'VICTORY';
           spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#ffd166', 50);
+        } else {
+          SFX.bossHit();
         }
       } else {
         damagePlayer();
@@ -703,6 +821,263 @@ function update() {
     const targetCam = player.x - canvas.width * 0.35;
     cameraX = Math.max(0, Math.min(st.width - canvas.width, targetCam));
   }
+}
+
+// --- DIBUJO MEJORADO DE A-17 ---
+function drawPlayerA17() {
+  if (player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0) return;
+
+  // Alas de luz si el Salto Doble está activo
+  if (progress.hasDoubleJump && !player.isOrb) {
+    const pulse = Math.sin(Date.now() * 0.01) * 2;
+    const wingSpan = (player.wingsTimer > 0 ? 24 : (player.doubleJumpReady ? 14 : 6)) + pulse;
+    const wingAlpha = player.wingsTimer > 0 ? 0.9 : (player.doubleJumpReady ? 0.52 : 0.16);
+    ctx.save();
+    ctx.fillStyle = `rgba(0, 245, 212, ${wingAlpha})`;
+    ctx.shadowColor = '#00f5d4';
+    ctx.shadowBlur = player.wingsTimer > 0 ? 14 : 6;
+    const backX = player.facing === 1 ? player.x + 6 : player.x + player.w - 6;
+    const dir = -player.facing;
+
+    // Ala principal
+    ctx.beginPath();
+    ctx.moveTo(backX, player.y + 17);
+    ctx.lineTo(backX + dir * wingSpan, player.y + 3);
+    ctx.lineTo(backX + dir * (wingSpan * 0.72), player.y + 21);
+    ctx.closePath();
+    ctx.fill();
+
+    // Pluma energética inferior
+    ctx.beginPath();
+    ctx.moveTo(backX, player.y + 24);
+    ctx.lineTo(backX + dir * (wingSpan * 0.85), player.y + 25);
+    ctx.lineTo(backX + dir * (wingSpan * 0.45), player.y + 34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Forma Modo Orbe (Esfera de plasma cian con anillos)
+  if (player.isOrb) {
+    const cx = player.x + player.w / 2;
+    const cy = player.y + player.h / 2;
+    const rot = Date.now() * 0.02 * player.facing;
+
+    ctx.save();
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 16;
+
+    // Aura externa
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Anillo giratorio
+    ctx.strokeStyle = '#72efdd';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 15, rot, rot + Math.PI * 1.35);
+    ctx.stroke();
+
+    // Esfera principal
+    ctx.fillStyle = '#00f0ff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Núcleo blanco brillante
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // Forma Humanoide de A-17
+  const x = player.x;
+  const y = player.y;
+  const w = player.w;
+  const f = player.facing;
+  const step = Math.sin(player.runCycle) * 4;
+
+  ctx.save();
+
+  // Piernas articuladas (gris oscuro metálico + botas blancas)
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(x + 7, y + 31, 6, 8 + (player.grounded ? step : -2));
+  ctx.fillRect(x + 17, y + 31, 6, 8 + (player.grounded ? -step : 2));
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(x + 6, y + 37 + (player.grounded ? step : -2), 8, 6);
+  ctx.fillRect(x + 16, y + 37 + (player.grounded ? -step : 2), 8, 6);
+
+  // Torso blindado blanco con cintura gris
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(x + 7, y + 27, w - 14, 5);
+
+  ctx.fillStyle = '#f1f5f9';
+  drawRoundedRect(x + 5, y + 14, w - 10, 15, 4);
+  ctx.fill();
+
+  // Hombreras metálicas
+  ctx.fillStyle = '#94a3b8';
+  drawRoundedRect(x + 2, y + 14, 6, 8, 2);
+  ctx.fill();
+  drawRoundedRect(x + w - 8, y + 14, 6, 8, 2);
+  ctx.fill();
+
+  // Brazo delantero
+  ctx.fillStyle = '#cbd5e1';
+  const armX = f === 1 ? x + 13 : x + 9;
+  ctx.fillRect(armX, y + 18 - step * 0.4, 7, 11);
+
+  // Núcleo de luz en el pecho (pulsa según energía del Orbe)
+  const coreGlow = 0.65 + Math.sin(Date.now() * 0.012) * 0.35;
+  ctx.shadowColor = '#00f0ff';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = `rgba(0, 240, 255, ${coreGlow})`;
+  ctx.beginPath();
+  ctx.arc(x + w / 2 + f * 2, y + 21, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(x + w / 2 + f * 2, y + 21, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Casco aerodinámico
+  ctx.fillStyle = '#ffffff';
+  drawRoundedRect(x + 5, y, w - 10, 14, 5);
+  ctx.fill();
+
+  // Cresta superior del casco
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(x + 11, y - 2, 8, 3);
+
+  // Visor luminoso cian
+  ctx.shadowColor = '#00f0ff';
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = '#00f0ff';
+  const visorX = f === 1 ? x + 14 : x + 6;
+  drawRoundedRect(visorX, y + 4, 10, 5, 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// --- DIBUJO MEJORADO DE AURELIA, REINA DEL FRÍO ---
+function drawBossAurelia() {
+  if (!boss || !boss.alive) return;
+
+  ctx.save();
+  if (boss.hurtTimer > 0 && Math.floor(boss.hurtTimer / 4) % 2 === 0) {
+    ctx.globalAlpha = 0.5;
+  }
+
+  const cx = boss.x + boss.w / 2;
+  const topY = boss.y;
+  const isPhase2 = boss.phase === 2;
+  const legWave = Math.sin(Date.now() * 0.016) * 7;
+
+  // 4 Patas arácnidas articuladas de hielo
+  ctx.strokeStyle = isPhase2 ? '#e0aaff' : '#bde0fe';
+  ctx.lineWidth = 4.5;
+  ctx.lineCap = 'round';
+
+  // Patas izquierdas
+  ctx.beginPath();
+  ctx.moveTo(boss.x + 16, topY + 62);
+  ctx.lineTo(boss.x - 12, topY + 52 - legWave * 0.5);
+  ctx.lineTo(boss.x - 18, topY + 95 + legWave);
+  ctx.moveTo(boss.x + 26, topY + 68);
+  ctx.lineTo(boss.x + 4, topY + 72 + legWave * 0.5);
+  ctx.lineTo(boss.x - 2, topY + 95 - legWave);
+  ctx.stroke();
+
+  // Patas derechas
+  ctx.beginPath();
+  ctx.moveTo(boss.x + boss.w - 16, topY + 62);
+  ctx.lineTo(boss.x + boss.w + 12, topY + 52 + legWave * 0.5);
+  ctx.lineTo(boss.x + boss.w + 18, topY + 95 - legWave);
+  ctx.moveTo(boss.x + boss.w - 26, topY + 68);
+  ctx.lineTo(boss.x + boss.w - 4, topY + 72 - legWave * 0.5);
+  ctx.lineTo(boss.x + boss.w + 2, topY + 95 + legWave);
+  ctx.stroke();
+
+  // Caparazón glaciar facetado
+  const shellGrad = ctx.createLinearGradient(cx, topY + 18, cx, topY + 78);
+  if (isPhase2) {
+    shellGrad.addColorStop(0, '#9d4edd');
+    shellGrad.addColorStop(1, '#3c096c');
+  } else {
+    shellGrad.addColorStop(0, '#4cc9f0');
+    shellGrad.addColorStop(1, '#1d4ed8');
+  }
+  ctx.fillStyle = shellGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx, topY + 18);
+  ctx.lineTo(boss.x + boss.w - 6, topY + 42);
+  ctx.lineTo(boss.x + boss.w, topY + 72);
+  ctx.lineTo(cx, topY + 80);
+  ctx.lineTo(boss.x, topY + 72);
+  ctx.lineTo(boss.x + 6, topY + 42);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#e0fbfc';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Púas laterales de cristal
+  ctx.fillStyle = '#caf0f8';
+  ctx.beginPath();
+  ctx.moveTo(boss.x + 6, topY + 42);
+  ctx.lineTo(boss.x - 10, topY + 26);
+  ctx.lineTo(boss.x + 18, topY + 34);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(boss.x + boss.w - 6, topY + 42);
+  ctx.lineTo(boss.x + boss.w + 10, topY + 26);
+  ctx.lineTo(boss.x + boss.w - 18, topY + 34);
+  ctx.closePath();
+  ctx.fill();
+
+  // Visor / Ojos de la Reina del Frío
+  ctx.fillStyle = '#071124';
+  drawRoundedRect(cx - 22, topY + 46, 44, 14, 5);
+  ctx.fill();
+
+  ctx.fillStyle = isPhase2 ? '#ff006e' : '#00f5d4';
+  ctx.beginPath();
+  ctx.arc(cx - 10, topY + 53, 3.5, 0, Math.PI * 2);
+  ctx.arc(cx + 10, topY + 53, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Núcleo vulnerable superior (objetivo para pisotón)
+  const coreY = topY + 11;
+  ctx.shadowColor = '#00f5d4';
+  ctx.shadowBlur = 14;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, coreY, 14, Date.now() * 0.008, Date.now() * 0.008 + Math.PI * 1.4);
+  ctx.stroke();
+
+  ctx.fillStyle = '#00f5d4';
+  ctx.beginPath();
+  ctx.arc(cx, coreY, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(cx, coreY, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
 }
 
 function draw() {
@@ -804,35 +1179,7 @@ function draw() {
     ctx.restore();
   }
 
-  if (boss && boss.alive) {
-    ctx.save();
-    if (boss.hurtTimer > 0 && Math.floor(boss.hurtTimer / 4) % 2 === 0) {
-      ctx.globalAlpha = 0.5;
-    }
-    ctx.fillStyle = boss.phase === 2 ? '#7209b7' : '#3a86ff';
-    ctx.beginPath();
-    ctx.arc(boss.x + boss.w / 2, boss.y + 45, 38, Math.PI, 0);
-    ctx.lineTo(boss.x + boss.w, boss.y + 75);
-    ctx.lineTo(boss.x, boss.y + 75);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = '#bde0fe';
-    ctx.lineWidth = 4;
-    const legOffset = Math.sin(Date.now() * 0.015) * 6;
-    ctx.beginPath();
-    ctx.moveTo(boss.x + 12, boss.y + 70);
-    ctx.lineTo(boss.x - 8, boss.y + 95 + legOffset);
-    ctx.moveTo(boss.x + boss.w - 12, boss.y + 70);
-    ctx.lineTo(boss.x + boss.w + 8, boss.y + 95 - legOffset);
-    ctx.stroke();
-
-    ctx.fillStyle = '#00f5d4';
-    ctx.beginPath();
-    ctx.arc(boss.x + boss.w / 2, boss.y + 12, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
+  drawBossAurelia();
 
   for (const ic of icicles) {
     ctx.fillStyle = '#caf0f8';
@@ -844,59 +1191,7 @@ function draw() {
     ctx.fill();
   }
 
-  if (!(player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0)) {
-    if (progress.hasDoubleJump && !player.isOrb) {
-      const wingSpan = player.wingsTimer > 0 ? 22 : (player.doubleJumpReady ? 12 : 6);
-      const wingAlpha = player.wingsTimer > 0 ? 0.85 : (player.doubleJumpReady ? 0.45 : 0.15);
-      ctx.save();
-      ctx.fillStyle = `rgba(0, 245, 212, ${wingAlpha})`;
-      const backX = player.facing === 1 ? player.x + 4 : player.x + player.w - 4;
-      const dir = -player.facing;
-      ctx.beginPath();
-      ctx.moveTo(backX, player.y + 18);
-      ctx.lineTo(backX + dir * wingSpan, player.y + 6);
-      ctx.lineTo(backX + dir * (wingSpan * 0.7), player.y + 22);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(backX, player.y + 24);
-      ctx.lineTo(backX + dir * (wingSpan * 0.85), player.y + 26);
-      ctx.lineTo(backX + dir * (wingSpan * 0.45), player.y + 33);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    if (player.isOrb) {
-      const cx = player.x + player.w / 2;
-      const cy = player.y + player.h / 2;
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.35)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 19, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#00f0ff';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(player.x + 4, player.y + 12, player.w - 8, player.h - 12);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(player.x + 6, player.y, player.w - 12, 13);
-      ctx.fillStyle = '#00f0ff';
-      const visorX = player.facing === 1 ? player.x + 15 : player.x + 7;
-      ctx.fillRect(visorX, player.y + 4, 8, 4);
-      ctx.beginPath();
-      ctx.arc(player.x + player.w / 2, player.y + 22, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  drawPlayerA17();
 
   for (const p of particles) {
     ctx.fillStyle = p.color;
@@ -1101,6 +1396,8 @@ function drawHUD() {
   ctx.fillStyle = '#ffd166';
   ctx.font = '12px sans-serif';
   ctx.fillText(`PIEZAS HOPE: ${progress.pieces.length} / 5`, canvas.width - 150, 54);
+  ctx.fillStyle = soundEnabled ? '#00f5d4' : '#64748b';
+  ctx.fillText(`AUDIO [S]: ${soundEnabled ? 'ON' : 'OFF'}`, canvas.width - 150, 74);
 
   if (boss && boss.active && boss.alive) {
     const bw = 360;
