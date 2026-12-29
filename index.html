@@ -57,6 +57,7 @@
     <span><span class="key">A / D</span> o <span class="key">◀ / ▶</span> Moverse</span>
     <span><span class="key">W</span> / <span class="key">▲</span> / <span class="key">Espacio</span> Saltar (x2 Alas)</span>
     <span><span class="key">Shift</span> / <span class="key">K</span> Modo Orbe</span>
+    <span><span class="key">F</span> Dash Ígneo</span>
     <span><span class="key">M</span> Mundos</span>
     <span><span class="key">S</span> Audio</span>
     <span><span class="key">T</span> Probar Alas</span>
@@ -113,16 +114,16 @@ function playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.12, de
 }
 
 const SFX = {
-  jump() {
-    playTone(240, 520, 0.14, 'square', 0.08);
-  },
+  jump() { playTone(240, 520, 0.14, 'square', 0.08); },
   doubleJump() {
     playTone(420, 880, 0.16, 'triangle', 0.11);
     playTone(620, 1040, 0.14, 'sine', 0.08, 0.04);
   },
-  orbStart() {
-    playTone(180, 460, 0.12, 'sawtooth', 0.07);
+  dash() {
+    playTone(540, 180, 0.14, 'sawtooth', 0.11);
+    playTone(920, 420, 0.1, 'triangle', 0.07, 0.02);
   },
+  orbStart() { playTone(180, 460, 0.12, 'sawtooth', 0.07); },
   stomp() {
     playTone(320, 110, 0.12, 'square', 0.11);
     playTone(480, 680, 0.09, 'triangle', 0.08, 0.05);
@@ -140,15 +141,14 @@ const SFX = {
       playTone(n, n, 0.12, 'triangle', 0.1, i * 0.06);
     });
   },
-  icicle() {
-    playTone(760, 290, 0.11, 'sine', 0.05);
+  icicle() { playTone(760, 290, 0.11, 'sine', 0.05); },
+  magmaShot() { playTone(260, 110, 0.16, 'sawtooth', 0.08); },
+  quake() {
+    playTone(130, 42, 0.34, 'sawtooth', 0.14);
+    playTone(95, 38, 0.38, 'triangle', 0.12, 0.03);
   },
-  stalactiteFall() {
-    playTone(640, 220, 0.14, 'triangle', 0.06);
-  },
-  hurt() {
-    playTone(210, 65, 0.26, 'sawtooth', 0.15);
-  },
+  stalactiteFall() { playTone(640, 220, 0.14, 'triangle', 0.06); },
+  hurt() { playTone(210, 65, 0.26, 'sawtooth', 0.15); },
   bossHit() {
     playTone(190, 90, 0.18, 'square', 0.14);
     playTone(580, 320, 0.15, 'triangle', 0.1, 0.04);
@@ -157,9 +157,7 @@ const SFX = {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((n, i) => playTone(n, n, 0.22, 'triangle', 0.12, i * 0.11));
   },
-  menu() {
-    playTone(440, 660, 0.08, 'sine', 0.08);
-  }
+  menu() { playTone(440, 660, 0.08, 'sine', 0.08); }
 };
 
 function drawRoundedRect(x, y, w, h, r) {
@@ -180,51 +178,57 @@ function drawRoundedRect(x, y, w, h, r) {
 // --- PROGRESIÓN PERSISTENTE DE A-17 ---
 const progress = {
   pieces: [],
-  hasDoubleJump: false
+  hasDoubleJump: false,
+  hasFireDash: false
 };
 
 try {
   progress.pieces = JSON.parse(localStorage.getItem('hope_pieces') || '[]');
   progress.hasDoubleJump = localStorage.getItem('hope_double_jump') === 'true';
+  progress.hasFireDash = localStorage.getItem('hope_fire_dash') === 'true';
 } catch (err) {
   progress.pieces = [];
   progress.hasDoubleJump = false;
+  progress.hasFireDash = false;
 }
 
 function saveProgress() {
   try {
     localStorage.setItem('hope_pieces', JSON.stringify(progress.pieces));
     localStorage.setItem('hope_double_jump', String(progress.hasDoubleJump));
+    localStorage.setItem('hope_fire_dash', String(progress.hasFireDash));
   } catch (err) {}
 }
 
 const WORLDS_INFO = [
-  { num: 1, name: 'Helada (Crion)', status: 'JUGABLE', unlocked: true, startStage: 0 },
-  { num: 2, name: 'Volcánico (Vulkar)', status: 'PRÓXIMO', unlocked: false, startStage: 0 },
-  { num: 3, name: 'Selva (Silvana)', status: 'PRÓXIMO', unlocked: false, startStage: 0 },
-  { num: 4, name: 'Desierto (Arenis)', status: 'PRÓXIMO', unlocked: false, startStage: 0 },
-  { num: 5, name: 'Fortaleza (Umbral)', status: 'PRÓXIMO', unlocked: false, startStage: 0 }
+  { num: 1, name: 'Helada (Crion)', status: 'JUGABLE', unlocked: true, startStage: 0, stagesLabel: 'Niveles 1-1 a 1-4', bossLabel: 'Subjefe: Aurelia' },
+  { num: 2, name: 'Volcánico (Vulkar)', status: 'JUGABLE', unlocked: true, startStage: 4, stagesLabel: 'Niveles 2-1 a 2-4', bossLabel: 'Subjefe: Gólgora' },
+  { num: 3, name: 'Selva (Silvana)', status: 'PRÓXIMO', unlocked: false, startStage: 4, stagesLabel: 'Próximamente', bossLabel: '' },
+  { num: 4, name: 'Desierto (Arenis)', status: 'PRÓXIMO', unlocked: false, startStage: 4, stagesLabel: 'Próximamente', bossLabel: '' },
+  { num: 5, name: 'Fortaleza (Umbral)', status: 'PRÓXIMO', unlocked: false, startStage: 4, stagesLabel: 'Próximamente', bossLabel: '' }
 ];
 
 const STAGES = [
+  // --- MUNDO 1: PLANETA CRION ---
   {
     id: '1-1',
+    world: 1,
+    worldLabel: 'PLANETA CRION  •  LÚMEN',
     name: 'MUNDO 1-1: ENTRADA HELADA',
     cardObjective: 'Cruza el hielo, recoge estrellas y busca la vida secreta.',
     hint: 'LÚMEN: Explora las plataformas altas para encontrar estrellas y células de energía.',
     width: 2600,
     spawn: { x: 80, y: 360 },
     portal: { x: 2460, y: 380, w: 46, h: 80 },
+    lava: null,
     platforms: [
       { x: 0, y: 460, w: 620, h: 80, type: 'snow' },
       { x: 240, y: 360, w: 120, h: 20, type: 'crystal' },
       { x: 430, y: 290, w: 130, h: 20, type: 'crystal' },
       { x: 560, y: 175, w: 140, h: 18, type: 'crystal' },
-
       { x: 710, y: 460, w: 720, h: 80, type: 'ice' },
       { x: 860, y: 350, w: 150, h: 20, type: 'ice' },
       { x: 1120, y: 290, w: 160, h: 20, type: 'crystal' },
-
       { x: 1530, y: 430, w: 140, h: 22, type: 'crystal' },
       { x: 1750, y: 370, w: 140, h: 22, type: 'crystal' },
       { x: 1970, y: 460, w: 630, h: 80, type: 'ice' },
@@ -233,7 +237,7 @@ const STAGES = [
     collectibles: [
       { type: 'star', x: 300, y: 320, w: 22, h: 22, value: 50, collected: false },
       { type: 'star', x: 495, y: 250, w: 22, h: 22, value: 50, collected: false },
-      { type: 'life', x: 630, y: 138, w: 24, h: 24, collected: false }, // Zona secreta elevada
+      { type: 'life', x: 630, y: 138, w: 24, h: 24, collected: false },
       { type: 'star', x: 935, y: 310, w: 22, h: 22, value: 50, collected: false },
       { type: 'star', x: 1200, y: 250, w: 22, h: 22, value: 50, collected: false },
       { type: 'star', x: 1600, y: 390, w: 22, h: 22, value: 50, collected: false },
@@ -241,37 +245,38 @@ const STAGES = [
       { type: 'star', x: 2200, y: 300, w: 22, h: 22, value: 50, collected: false }
     ],
     enemies: [
-      { type: 'roller', x: 480, y: 428, w: 32, h: 32, vx: -2.0, vy: 0, minX: 360, maxX: 590, alive: true, timer: 0 },
-      { type: 'hopper', x: 890, y: 430, w: 30, h: 30, vx: 1.8, vy: 0, minX: 730, maxX: 1080, alive: true, timer: 25 },
-      { type: 'penguin', x: 1240, y: 424, w: 34, h: 36, vx: -2.3, vy: 0, minX: 1090, maxX: 1400, alive: true, timer: 0 },
-      { type: 'hopper', x: 2140, y: 430, w: 30, h: 30, vx: -2.0, vy: 0, minX: 1990, maxX: 2380, alive: true, timer: 10 }
+      { type: 'roller', x: 480, y: 428, w: 32, h: 32, vx: -2.0, vy: 0, minX: 360, maxX: 590, alive: true, timer: 0, floorY: 428 },
+      { type: 'hopper', x: 890, y: 430, w: 30, h: 30, vx: 1.8, vy: 0, minX: 730, maxX: 1080, alive: true, timer: 25, floorY: 430 },
+      { type: 'penguin', x: 1240, y: 424, w: 34, h: 36, vx: -2.3, vy: 0, minX: 1090, maxX: 1400, alive: true, timer: 0, floorY: 424 },
+      { type: 'hopper', x: 2140, y: 430, w: 30, h: 30, vx: -2.0, vy: 0, minX: 1990, maxX: 2380, alive: true, timer: 10, floorY: 430 }
     ],
-    stalactites: [
-      { x: 780, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 260, originY: 40, alive: true },
-      { x: 1180, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 260, originY: 40, alive: true },
-      { x: 2050, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 260, originY: 40, alive: true }
+    fallingHazards: [
+      { kind: 'stalactite', x: 780, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 260, originY: 40, alive: true },
+      { kind: 'stalactite', x: 1180, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 260, originY: 40, alive: true },
+      { kind: 'stalactite', x: 2050, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 260, originY: 40, alive: true }
     ],
     switches: [],
-    hasBoss: false
+    bossType: null
   },
   {
     id: '1-2',
+    world: 1,
+    worldLabel: 'PLANETA CRION  •  LÚMEN',
     name: 'MUNDO 1-2: CRESTAS GLACIARES',
     cardObjective: 'Salta entre cristales y recoge las estrellas secretas.',
     hint: 'LÚMEN: Hay una célula de energía oculta en la cresta más alta.',
     width: 2950,
     spawn: { x: 80, y: 360 },
     portal: { x: 2810, y: 340, w: 46, h: 80 },
+    lava: null,
     platforms: [
       { x: 0, y: 460, w: 420, h: 80, type: 'snow' },
       { x: 510, y: 410, w: 130, h: 20, type: 'crystal' },
       { x: 730, y: 350, w: 130, h: 20, type: 'crystal' },
       { x: 950, y: 290, w: 140, h: 20, type: 'ice' },
-
       { x: 1160, y: 470, w: 800, h: 70, type: 'ice' },
       { x: 1320, y: 360, w: 140, h: 20, type: 'crystal' },
       { x: 1560, y: 300, w: 150, h: 20, type: 'crystal' },
-
       { x: 2050, y: 440, w: 150, h: 22, type: 'snow' },
       { x: 2280, y: 380, w: 150, h: 22, type: 'ice' },
       { x: 2510, y: 420, w: 440, h: 120, type: 'snow' }
@@ -279,44 +284,45 @@ const STAGES = [
     collectibles: [
       { type: 'star', x: 575, y: 370, w: 22, h: 22, value: 50, collected: false },
       { type: 'star', x: 795, y: 310, w: 22, h: 22, value: 50, collected: false },
-      { type: 'life', x: 1020, y: 252, w: 24, h: 24, collected: false }, // Zona secreta cresta
+      { type: 'life', x: 1020, y: 252, w: 24, h: 24, collected: false },
       { type: 'star', x: 1390, y: 320, w: 22, h: 22, value: 50, collected: false },
       { type: 'star', x: 1635, y: 260, w: 22, h: 22, value: 50, collected: false },
       { type: 'star', x: 2125, y: 400, w: 22, h: 22, value: 50, collected: false },
       { type: 'star', x: 2355, y: 340, w: 22, h: 22, value: 50, collected: false }
     ],
     enemies: [
-      { type: 'hopper', x: 980, y: 260, w: 30, h: 30, vx: 1.6, vy: 0, minX: 955, maxX: 1085, alive: true, timer: 0 },
-      { type: 'penguin', x: 1280, y: 434, w: 34, h: 36, vx: 2.6, vy: 0, minX: 1180, maxX: 1560, alive: true, timer: 40 },
-      { type: 'roller', x: 1680, y: 438, w: 32, h: 32, vx: -3.0, vy: 0, minX: 1540, maxX: 1930, alive: true, timer: 0 },
-      { type: 'hopper', x: 2300, y: 350, w: 30, h: 30, vx: 1.7, vy: 0, minX: 2285, maxX: 2425, alive: true, timer: 30 },
-      { type: 'penguin', x: 2620, y: 384, w: 34, h: 36, vx: -2.5, vy: 0, minX: 2520, maxX: 2770, alive: true, timer: 15 }
+      { type: 'hopper', x: 980, y: 260, w: 30, h: 30, vx: 1.6, vy: 0, minX: 955, maxX: 1085, alive: true, timer: 0, floorY: 260 },
+      { type: 'penguin', x: 1280, y: 434, w: 34, h: 36, vx: 2.6, vy: 0, minX: 1180, maxX: 1560, alive: true, timer: 40, floorY: 434 },
+      { type: 'roller', x: 1680, y: 438, w: 32, h: 32, vx: -3.0, vy: 0, minX: 1540, maxX: 1930, alive: true, timer: 0, floorY: 438 },
+      { type: 'hopper', x: 2300, y: 350, w: 30, h: 30, vx: 1.7, vy: 0, minX: 2285, maxX: 2425, alive: true, timer: 30, floorY: 350 },
+      { type: 'penguin', x: 2620, y: 384, w: 34, h: 36, vx: -2.5, vy: 0, minX: 2520, maxX: 2770, alive: true, timer: 15, floorY: 384 }
     ],
-    stalactites: [
-      { x: 1380, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 260, originY: 40, alive: true },
-      { x: 1620, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 260, originY: 40, alive: true },
-      { x: 2560, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 140, respawnTimer: 260, originY: 40, alive: true }
+    fallingHazards: [
+      { kind: 'stalactite', x: 1380, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 260, originY: 40, alive: true },
+      { kind: 'stalactite', x: 1620, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 260, originY: 40, alive: true },
+      { kind: 'stalactite', x: 2560, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 140, respawnTimer: 260, originY: 40, alive: true }
     ],
     switches: [],
-    hasBoss: false
+    bossType: null
   },
   {
     id: '1-3',
+    world: 1,
+    worldLabel: 'PLANETA CRION  •  LÚMEN',
     name: 'MUNDO 1-3: CÁMARA DEL PUZLE',
     cardObjective: 'Activa los 2 interruptores y recoge las estrellas del puzle.',
     hint: 'LÚMEN: Busca la vida extra sobre el cristal central antes de abrir el portal.',
     width: 2400,
     spawn: { x: 80, y: 360 },
     portal: { x: 2250, y: 380, w: 46, h: 80 },
+    lava: null,
     platforms: [
       { x: 0, y: 460, w: 650, h: 80, type: 'snow' },
       { x: 260, y: 330, w: 180, h: 20, type: 'crystal' },
       { x: 480, y: 240, w: 150, h: 20, type: 'ice' },
-
       { x: 750, y: 460, w: 660, h: 80, type: 'ice' },
       { x: 930, y: 350, w: 150, h: 20, type: 'crystal' },
       { x: 1160, y: 270, w: 160, h: 20, type: 'crystal' },
-
       { x: 1510, y: 460, w: 890, h: 80, type: 'snow' },
       { x: 1680, y: 340, w: 180, h: 20, type: 'ice' },
       { x: 1920, y: 250, w: 160, h: 20, type: 'crystal' }
@@ -324,35 +330,38 @@ const STAGES = [
     collectibles: [
       { type: 'star', x: 350, y: 290, w: 22, h: 22, value: 50, collected: false },
       { type: 'star', x: 1005, y: 310, w: 22, h: 22, value: 50, collected: false },
-      { type: 'life', x: 1240, y: 232, w: 24, h: 24, collected: false }, // Zona secreta puzle
+      { type: 'life', x: 1240, y: 232, w: 24, h: 24, collected: false },
       { type: 'star', x: 1770, y: 300, w: 22, h: 22, value: 50, collected: false },
       { type: 'star', x: 2060, y: 210, w: 22, h: 22, value: 50, collected: false }
     ],
     enemies: [
-      { type: 'roller', x: 420, y: 428, w: 32, h: 32, vx: -2.2, vy: 0, minX: 220, maxX: 620, alive: true, timer: 0 },
-      { type: 'hopper', x: 960, y: 430, w: 30, h: 30, vx: 2.0, vy: 0, minX: 770, maxX: 1120, alive: true, timer: 0 },
-      { type: 'penguin', x: 1240, y: 424, w: 34, h: 36, vx: -2.8, vy: 0, minX: 1100, maxX: 1380, alive: true, timer: 50 },
-      { type: 'hopper', x: 1760, y: 430, w: 30, h: 30, vx: 2.1, vy: 0, minX: 1540, maxX: 2150, alive: true, timer: 20 }
+      { type: 'roller', x: 420, y: 428, w: 32, h: 32, vx: -2.2, vy: 0, minX: 220, maxX: 620, alive: true, timer: 0, floorY: 428 },
+      { type: 'hopper', x: 960, y: 430, w: 30, h: 30, vx: 2.0, vy: 0, minX: 770, maxX: 1120, alive: true, timer: 0, floorY: 430 },
+      { type: 'penguin', x: 1240, y: 424, w: 34, h: 36, vx: -2.8, vy: 0, minX: 1100, maxX: 1380, alive: true, timer: 50, floorY: 424 },
+      { type: 'hopper', x: 1760, y: 430, w: 30, h: 30, vx: 2.1, vy: 0, minX: 1540, maxX: 2150, alive: true, timer: 20, floorY: 430 }
     ],
-    stalactites: [
-      { x: 540, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 140, respawnTimer: 260, originY: 40, alive: true },
-      { x: 1020, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 260, originY: 40, alive: true },
-      { x: 1986, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 140, respawnTimer: 260, originY: 40, alive: true }
+    fallingHazards: [
+      { kind: 'stalactite', x: 540, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 140, respawnTimer: 260, originY: 40, alive: true },
+      { kind: 'stalactite', x: 1020, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 260, originY: 40, alive: true },
+      { kind: 'stalactite', x: 1986, y: 40, w: 22, h: 38, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 140, respawnTimer: 260, originY: 40, alive: true }
     ],
     switches: [
       { id: 1, x: 540, y: 214, w: 28, h: 26, activated: false },
       { id: 2, x: 1986, y: 224, w: 28, h: 26, activated: false }
     ],
-    hasBoss: false
+    bossType: null
   },
   {
     id: '1-4',
+    world: 1,
+    worldLabel: 'PLANETA CRION  •  LÚMEN',
     name: 'MUNDO 1-4: AURELIA, REINA DEL FRÍO',
     cardObjective: 'Esquiva los carámbanos y pisa el núcleo superior de Aurelia.',
     hint: 'LÚMEN: Esquiva los carámbanos en Modo Orbe y pisa su núcleo superior.',
     width: 960,
     spawn: { x: 90, y: 360 },
     portal: null,
+    lava: null,
     platforms: [
       { x: 0, y: 460, w: 960, h: 80, type: 'snow' },
       { x: 120, y: 330, w: 150, h: 18, type: 'crystal' },
@@ -365,9 +374,165 @@ const STAGES = [
       { type: 'star', x: 765, y: 290, w: 22, h: 22, value: 50, collected: false }
     ],
     enemies: [],
-    stalactites: [],
+    fallingHazards: [],
     switches: [],
-    hasBoss: true
+    bossType: 'aurelia'
+  },
+
+  // --- MUNDO 2: PLANETA VULKAR ---
+  {
+    id: '2-1',
+    world: 2,
+    worldLabel: 'PLANETA VULKAR  •  LÚMEN',
+    name: 'MUNDO 2-1: RÍOS DE ESCORIA',
+    cardObjective: 'Cruza sobre plataformas que se hunden y evita la lava cambiante.',
+    hint: 'LÚMEN: Las plataformas de basalto se hunden al pisarlas; usa [ F ] para Dash Ígneo.',
+    width: 2700,
+    spawn: { x: 80, y: 340 },
+    portal: { x: 2560, y: 320, w: 46, h: 80 },
+    lava: { baseY: 504, amp: 16, speed: 0.032, currentY: 504 },
+    platforms: [
+      { x: 0, y: 440, w: 420, h: 110, type: 'basalt' },
+      { x: 490, y: 410, w: 145, h: 20, type: 'sinking', baseY: 410, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 710, y: 370, w: 145, h: 20, type: 'sinking', baseY: 370, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 930, y: 430, w: 460, h: 120, type: 'basalt' },
+      { x: 1090, y: 310, w: 150, h: 20, type: 'obsidian' },
+      { x: 1470, y: 390, w: 140, h: 20, type: 'sinking', baseY: 390, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 1690, y: 340, w: 140, h: 20, type: 'sinking', baseY: 340, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 1910, y: 430, w: 790, h: 120, type: 'basalt' },
+      { x: 2150, y: 310, w: 160, h: 20, type: 'obsidian' }
+    ],
+    collectibles: [
+      { type: 'star', x: 560, y: 368, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 780, y: 328, w: 22, h: 22, value: 50, collected: false },
+      { type: 'life', x: 1165, y: 272, w: 24, h: 24, collected: false },
+      { type: 'star', x: 1540, y: 348, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 2230, y: 270, w: 22, h: 22, value: 50, collected: false }
+    ],
+    enemies: [
+      { type: 'emberRoller', x: 1040, y: 398, w: 32, h: 32, vx: 2.5, vy: 0, minX: 950, maxX: 1360, alive: true, timer: 0, floorY: 398 },
+      { type: 'magmaHopper', x: 2040, y: 400, w: 30, h: 30, vx: 2.1, vy: 0, minX: 1930, maxX: 2280, alive: true, timer: 12, floorY: 400 },
+      { type: 'slagSentinel', x: 2350, y: 394, w: 34, h: 36, vx: -2.6, vy: 0, minX: 2220, maxX: 2530, alive: true, timer: 30, floorY: 394 }
+    ],
+    fallingHazards: [
+      { kind: 'ashRock', x: 1020, y: 36, w: 26, h: 26, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 250, originY: 36, alive: true },
+      { kind: 'ashRock', x: 2080, y: 36, w: 26, h: 26, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 155, respawnTimer: 250, originY: 36, alive: true }
+    ],
+    switches: [],
+    bossType: null
+  },
+  {
+    id: '2-2',
+    world: 2,
+    worldLabel: 'PLANETA VULKAR  •  LÚMEN',
+    name: 'MUNDO 2-2: CALDERA DE BASALTO',
+    cardObjective: 'Encadena saltos y hundimientos sobre el mar de magma.',
+    hint: 'LÚMEN: Mantén el ritmo en las plataformas que se hunden para alcanzar la célula secreta.',
+    width: 2950,
+    spawn: { x: 80, y: 340 },
+    portal: { x: 2810, y: 320, w: 46, h: 80 },
+    lava: { baseY: 498, amp: 22, speed: 0.04, currentY: 498 },
+    platforms: [
+      { x: 0, y: 440, w: 360, h: 110, type: 'basalt' },
+      { x: 450, y: 400, w: 135, h: 20, type: 'sinking', baseY: 400, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 675, y: 350, w: 135, h: 20, type: 'sinking', baseY: 350, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 900, y: 300, w: 150, h: 20, type: 'obsidian' },
+      { x: 1150, y: 430, w: 720, h: 120, type: 'basalt' },
+      { x: 1360, y: 310, w: 145, h: 20, type: 'sinking', baseY: 310, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 1610, y: 270, w: 150, h: 20, type: 'obsidian' },
+      { x: 1960, y: 390, w: 140, h: 20, type: 'sinking', baseY: 390, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 2190, y: 340, w: 140, h: 20, type: 'sinking', baseY: 340, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 2420, y: 420, w: 530, h: 130, type: 'basalt' }
+    ],
+    collectibles: [
+      { type: 'star', x: 515, y: 358, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 740, y: 308, w: 22, h: 22, value: 50, collected: false },
+      { type: 'life', x: 1685, y: 232, w: 24, h: 24, collected: false },
+      { type: 'star', x: 2030, y: 348, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 2260, y: 298, w: 22, h: 22, value: 50, collected: false }
+    ],
+    enemies: [
+      { type: 'magmaHopper', x: 970, y: 270, w: 30, h: 30, vx: 1.8, vy: 0, minX: 910, maxX: 1030, alive: true, timer: 0, floorY: 270 },
+      { type: 'emberRoller', x: 1280, y: 398, w: 32, h: 32, vx: -3.1, vy: 0, minX: 1170, maxX: 1840, alive: true, timer: 0, floorY: 398 },
+      { type: 'slagSentinel', x: 1640, y: 394, w: 34, h: 36, vx: 2.9, vy: 0, minX: 1450, maxX: 1840, alive: true, timer: 20, floorY: 394 },
+      { type: 'slagSentinel', x: 2560, y: 384, w: 34, h: 36, vx: -2.8, vy: 0, minX: 2440, maxX: 2780, alive: true, timer: 45, floorY: 384 }
+    ],
+    fallingHazards: [
+      { kind: 'ashRock', x: 1430, y: 36, w: 26, h: 26, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 240, originY: 36, alive: true },
+      { kind: 'ashRock', x: 2510, y: 36, w: 26, h: 26, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 150, respawnTimer: 240, originY: 36, alive: true }
+    ],
+    switches: [],
+    bossType: null
+  },
+  {
+    id: '2-3',
+    world: 2,
+    worldLabel: 'PLANETA VULKAR  •  LÚMEN',
+    name: 'MUNDO 2-3: FORJA DE LOS 2 SELLOS',
+    cardObjective: 'Activa los 2 interruptores ígneos para abrir el portal a Gólgora.',
+    hint: 'LÚMEN: Activa ambos interruptores de magma para desbloquear la cámara del subjefe.',
+    width: 2500,
+    spawn: { x: 80, y: 340 },
+    portal: { x: 2350, y: 340, w: 46, h: 80 },
+    lava: { baseY: 502, amp: 18, speed: 0.036, currentY: 502 },
+    platforms: [
+      { x: 0, y: 440, w: 620, h: 110, type: 'basalt' },
+      { x: 320, y: 310, w: 150, h: 20, type: 'obsidian' },
+      { x: 510, y: 230, w: 140, h: 20, type: 'sinking', baseY: 230, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 730, y: 430, w: 660, h: 120, type: 'basalt' },
+      { x: 960, y: 310, w: 150, h: 20, type: 'sinking', baseY: 310, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
+      { x: 1190, y: 250, w: 150, h: 20, type: 'obsidian' },
+      { x: 1500, y: 430, w: 1000, h: 120, type: 'basalt' },
+      { x: 1760, y: 310, w: 160, h: 20, type: 'obsidian' },
+      { x: 2020, y: 240, w: 150, h: 20, type: 'sinking', baseY: 240, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' }
+    ],
+    collectibles: [
+      { type: 'star', x: 395, y: 270, w: 22, h: 22, value: 50, collected: false },
+      { type: 'life', x: 1265, y: 212, w: 24, h: 24, collected: false },
+      { type: 'star', x: 1840, y: 270, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 2095, y: 198, w: 22, h: 22, value: 50, collected: false }
+    ],
+    enemies: [
+      { type: 'emberRoller', x: 460, y: 398, w: 32, h: 32, vx: -2.6, vy: 0, minX: 250, maxX: 590, alive: true, timer: 0, floorY: 398 },
+      { type: 'magmaHopper', x: 920, y: 400, w: 30, h: 30, vx: 2.2, vy: 0, minX: 760, maxX: 1350, alive: true, timer: 10, floorY: 400 },
+      { type: 'slagSentinel', x: 1710, y: 394, w: 34, h: 36, vx: -3.0, vy: 0, minX: 1540, maxX: 2280, alive: true, timer: 25, floorY: 394 }
+    ],
+    fallingHazards: [
+      { kind: 'ashRock', x: 580, y: 36, w: 26, h: 26, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 240, originY: 36, alive: true },
+      { kind: 'ashRock', x: 2095, y: 36, w: 26, h: 26, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 240, originY: 36, alive: true }
+    ],
+    switches: [
+      { id: 1, x: 566, y: 204, w: 28, h: 26, activated: false },
+      { id: 2, x: 2081, y: 214, w: 28, h: 26, activated: false }
+    ],
+    bossType: null
+  },
+  {
+    id: '2-4',
+    world: 2,
+    worldLabel: 'PLANETA VULKAR  •  LÚMEN',
+    name: 'MUNDO 2-4: GÓLGORA, TITÁN DE ESCORIA',
+    cardObjective: 'Esquiva las ondas sísmicas de Fase 2 y pisa el núcleo de Gólgora.',
+    hint: 'LÚMEN: En Fase 2 Gólgora salta y lanza ondas de choque; salta o usa [ F ] para cruzarlas.',
+    width: 960,
+    spawn: { x: 90, y: 360 },
+    portal: null,
+    lava: { baseY: 508, amp: 10, speed: 0.045, currentY: 508 },
+    platforms: [
+      { x: 0, y: 460, w: 960, h: 80, type: 'basalt' },
+      { x: 130, y: 325, w: 150, h: 18, type: 'obsidian' },
+      { x: 680, y: 325, w: 150, h: 18, type: 'obsidian' },
+      { x: 0, y: 0, w: 16, h: 540, type: 'wall' },
+      { x: 944, y: 0, w: 16, h: 540, type: 'wall' }
+    ],
+    collectibles: [
+      { type: 'star', x: 205, y: 285, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 755, y: 285, w: 22, h: 22, value: 50, collected: false }
+    ],
+    enemies: [],
+    fallingHazards: [],
+    switches: [],
+    bossType: 'golgora'
   }
 ];
 
@@ -378,7 +543,7 @@ let stageCardTimer = 0;
 let pendingScore = 0;
 let pendingOverrideHint = '';
 
-let player, platforms, collectibles, enemies, stalactites, switches, portal, boss, icicles, particles, stars, cameraX, messageTimer, customHint;
+let player, platforms, lava, collectibles, enemies, fallingHazards, switches, portal, boss, projectiles, shockwaves, particles, stars, cameraX, messageTimer, customHint;
 let jumpLock = false;
 
 const keys = {};
@@ -416,23 +581,19 @@ window.addEventListener('keydown', (e) => {
       SFX.menu();
       screenState = 'TITLE';
     } else if (e.code === 'Enter' || e.code === 'Space') {
-      if (WORLDS_INFO[selectedWorldIdx].unlocked) {
+      const w = WORLDS_INFO[selectedWorldIdx];
+      if (w.unlocked) {
         SFX.menu();
-        prepareStageCard(0, 0, '');
+        prepareStageCard(w.startStage, player ? player.score : 0, '');
       }
-    } else if (e.code === 'Digit1') {
-      SFX.menu();
-      prepareStageCard(0, player ? player.score : 0, '');
-    } else if (e.code === 'Digit2') {
-      SFX.menu();
-      prepareStageCard(1, player ? player.score : 0, '');
-    } else if (e.code === 'Digit3') {
-      SFX.menu();
-      prepareStageCard(2, player ? player.score : 0, '');
-    } else if (e.code === 'Digit4') {
-      SFX.menu();
-      prepareStageCard(3, player ? player.score : 0, '');
-    }
+    } else if (e.code === 'Digit1') { SFX.menu(); prepareStageCard(0, player ? player.score : 0, ''); }
+    else if (e.code === 'Digit2') { SFX.menu(); prepareStageCard(1, player ? player.score : 0, ''); }
+    else if (e.code === 'Digit3') { SFX.menu(); prepareStageCard(2, player ? player.score : 0, ''); }
+    else if (e.code === 'Digit4') { SFX.menu(); prepareStageCard(3, player ? player.score : 0, ''); }
+    else if (e.code === 'Digit5') { SFX.menu(); prepareStageCard(4, player ? player.score : 0, ''); }
+    else if (e.code === 'Digit6') { SFX.menu(); prepareStageCard(5, player ? player.score : 0, ''); }
+    else if (e.code === 'Digit7') { SFX.menu(); prepareStageCard(6, player ? player.score : 0, ''); }
+    else if (e.code === 'Digit8') { SFX.menu(); prepareStageCard(7, player ? player.score : 0, ''); }
     return;
   }
 
@@ -445,7 +606,7 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'KeyM' && (screenState === 'PLAYING' || screenState === 'VICTORY' || screenState === 'GAMEOVER')) {
     SFX.menu();
-    selectedWorldIdx = 0;
+    selectedWorldIdx = STAGES[currentStageIdx].world - 1;
     screenState = 'WORLD_SELECT';
     return;
   }
@@ -455,20 +616,28 @@ window.addEventListener('keydown', (e) => {
     handleJumpInput();
   }
 
+  if (e.code === 'KeyF' && screenState === 'PLAYING') {
+    triggerFireDash();
+  }
+
   if (e.code === 'KeyR') restartCurrentStage();
+
   if (e.code === 'KeyC' && screenState === 'VICTORY') {
     SFX.menu();
-    prepareStageCard(0, player ? player.score : 0, 'LÚMEN: Alas de luz activas. Pulsa salto en el aire para volar más alto.');
+    const nextIdx = STAGES[currentStageIdx].world === 1 ? 4 : 0;
+    prepareStageCard(nextIdx, player ? player.score : 0, 'LÚMEN: Poderes de A-17 listos para explorar.');
   }
+
   if (e.code === 'KeyT') {
     progress.hasDoubleJump = !progress.hasDoubleJump;
+    progress.hasFireDash = progress.hasDoubleJump;
     if (player) player.doubleJumpReady = progress.hasDoubleJump;
     saveProgress();
     SFX.menu();
     messageTimer = 140;
     customHint = progress.hasDoubleJump
-      ? 'PRUEBA: Salto Doble (Alas de luz) ACTIVADO.'
-      : 'PRUEBA: Salto Doble DESACTIVADO.';
+      ? 'PRUEBA: Alas de luz + Dash Ígneo [F] ACTIVADOS.'
+      : 'PRUEBA: Habilidades extra DESACTIVADAS.';
   }
 });
 
@@ -502,7 +671,8 @@ function activateStage(idx, carryScore = 0, overrideHint = '') {
   screenState = 'PLAYING';
   messageTimer = 175;
   customHint = overrideHint;
-  icicles = [];
+  projectiles = [];
+  shockwaves = [];
   particles = [];
 
   stars = Array.from({ length: 65 }, () => ({
@@ -530,6 +700,8 @@ function activateStage(idx, carryScore = 0, overrideHint = '') {
     onIce: false,
     doubleJumpReady: progress.hasDoubleJump,
     wingsTimer: 0,
+    dashTimer: 0,
+    dashCooldown: 0,
     runCycle: 0,
     facing: 1,
     isOrb: false,
@@ -543,13 +715,15 @@ function activateStage(idx, carryScore = 0, overrideHint = '') {
   };
 
   platforms = st.platforms.map(p => ({ ...p }));
+  lava = st.lava ? { ...st.lava } : null;
   collectibles = (st.collectibles || []).map(c => ({ ...c }));
-  enemies = st.enemies.map(e => ({ ...e }));
-  stalactites = (st.stalactites || []).map(s => ({ ...s }));
-  switches = st.switches.map(s => ({ ...s }));
+  enemies = (st.enemies || []).map(e => ({ ...e }));
+  fallingHazards = (st.fallingHazards || []).map(h => ({ ...h }));
+  switches = (st.switches || []).map(s => ({ ...s }));
   portal = st.portal ? { ...st.portal } : null;
 
-  boss = st.hasBoss ? {
+  boss = st.bossType ? {
+    type: st.bossType,
     active: true,
     alive: true,
     x: 720,
@@ -558,14 +732,29 @@ function activateStage(idx, carryScore = 0, overrideHint = '') {
     h: 95,
     vx: -2.2,
     vy: 0,
+    grounded: true,
     hp: 6,
     maxHp: 6,
     phase: 1,
     timer: 0,
+    quakeTimer: 110,
+    telegraphTimer: 0,
+    isLeaping: false,
     hurtTimer: 0,
     arenaMinX: 24,
     arenaMaxX: 936
   } : null;
+}
+
+function triggerFireDash() {
+  if (!progress.hasFireDash || player.dashCooldown > 0 || player.dashTimer > 0) return;
+  player.dashTimer = 14;
+  player.dashCooldown = 48;
+  player.invuln = Math.max(player.invuln, 16);
+  player.vy = 0;
+  player.vx = player.facing * 12.5;
+  SFX.dash();
+  spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ff6b00', 18);
 }
 
 function handleJumpInput() {
@@ -622,6 +811,44 @@ function isPortalUnlocked() {
   return switches.every(s => s.activated);
 }
 
+function updateSinkingPlatforms() {
+  for (const plat of platforms) {
+    if (plat.type !== 'sinking') continue;
+    const playerOnTop =
+      player.grounded &&
+      player.x + player.w > plat.x + 4 &&
+      player.x < plat.x + plat.w - 4 &&
+      Math.abs((player.y + player.h) - plat.y) <= 6;
+
+    if (plat.state === 'IDLE') {
+      if (playerOnTop) {
+        plat.state = 'SHAKING';
+        plat.sinkTimer = 28;
+      }
+    } else if (plat.state === 'SHAKING') {
+      plat.sinkTimer--;
+      if (plat.sinkTimer <= 0) {
+        plat.state = 'SINKING';
+        plat.sinkTimer = 140;
+      }
+    } else if (plat.state === 'SINKING') {
+      plat.sinkOffset = Math.min(62, plat.sinkOffset + 1.45);
+      plat.y = plat.baseY + plat.sinkOffset;
+      if (playerOnTop) player.y += 1.45;
+      plat.sinkTimer--;
+      if (plat.sinkTimer <= 0) {
+        plat.state = 'RECOVERING';
+      }
+    } else if (plat.state === 'RECOVERING') {
+      plat.sinkOffset = Math.max(0, plat.sinkOffset - 1.2);
+      plat.y = plat.baseY + plat.sinkOffset;
+      if (plat.sinkOffset <= 0) {
+        plat.state = 'IDLE';
+      }
+    }
+  }
+}
+
 function updateCollectibles() {
   for (const item of collectibles) {
     if (item.collected) continue;
@@ -652,55 +879,40 @@ function updateEnemies() {
     if (!en.alive) continue;
     en.timer++;
 
-    if (en.type === 'roller') {
+    if (en.type === 'roller' || en.type === 'emberRoller') {
       en.x += en.vx;
       if (en.x <= en.minX || en.x + en.w >= en.maxX) en.vx *= -1;
-    } else if (en.type === 'hopper') {
+    } else if (en.type === 'hopper' || en.type === 'magmaHopper') {
       en.vy += GRAVITY * 0.72;
       en.y += en.vy;
-      if (en.vy > 0 || en.y < 430) {
-        en.x += en.vx * 0.85;
-      }
-      if (en.x <= en.minX) {
-        en.x = en.minX;
-        en.vx = Math.abs(en.vx);
-      } else if (en.x + en.w >= en.maxX) {
-        en.x = en.maxX - en.w;
-        en.vx = -Math.abs(en.vx);
-      }
-      const floorY = currentStageIdx === 1 && en.x < 1100 ? 260 : (currentStageIdx === 1 && en.x > 2250 ? 350 : 430);
-      if (en.y >= floorY && en.vy >= 0) {
-        en.y = floorY;
+      if (en.vy > 0 || en.y < en.floorY) en.x += en.vx * 0.85;
+      if (en.x <= en.minX) { en.x = en.minX; en.vx = Math.abs(en.vx); }
+      else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.vx = -Math.abs(en.vx); }
+      if (en.y >= en.floorY && en.vy >= 0) {
+        en.y = en.floorY;
         en.vy = 0;
-        if (en.timer % 55 === 0) {
-          en.vy = -8.5;
-        }
+        if (en.timer % 55 === 0) en.vy = en.type === 'magmaHopper' ? -9.5 : -8.5;
       }
-    } else if (en.type === 'penguin') {
+    } else if (en.type === 'penguin' || en.type === 'slagSentinel') {
       const cycle = en.timer % 150;
-      const spd = cycle > 110 ? Math.sign(en.vx) * 3.8 : en.vx;
+      const spd = cycle > 110 ? Math.sign(en.vx) * 3.9 : en.vx;
       en.x += spd;
-      if (en.x <= en.minX) {
-        en.x = en.minX;
-        en.vx = Math.abs(en.vx);
-      } else if (en.x + en.w >= en.maxX) {
-        en.x = en.maxX - en.w;
-        en.vx = -Math.abs(en.vx);
-      }
+      if (en.x <= en.minX) { en.x = en.minX; en.vx = Math.abs(en.vx); }
+      else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.vx = -Math.abs(en.vx); }
     }
 
     if (rectsOverlap(player, en)) {
       const isStomping = player.vy > 0 && (player.y + player.h - player.vy) <= en.y + 15;
-      if (isStomping || player.isOrb) {
+      if (isStomping || player.isOrb || player.dashTimer > 0) {
         en.alive = false;
         player.score += 100;
         SFX.stomp();
-        if (isStomping && !player.isOrb) {
+        if (isStomping && !player.isOrb && player.dashTimer <= 0) {
           player.vy = -10.5;
           player.doubleJumpReady = progress.hasDoubleJump;
         }
-        const particleColor = en.type === 'hopper' ? '#e0fbfc' : (en.type === 'penguin' ? '#90e0ef' : '#5ce1e6');
-        spawnParticles(en.x + en.w / 2, en.y + en.h / 2, particleColor, 16);
+        const color = en.type.includes('ember') || en.type.includes('magma') || en.type.includes('slag') ? '#ff7b00' : '#5ce1e6';
+        spawnParticles(en.x + en.w / 2, en.y + en.h / 2, color, 16);
       } else {
         damagePlayer();
       }
@@ -708,59 +920,166 @@ function updateEnemies() {
   }
 }
 
-function updateStalactites() {
-  for (const stac of stalactites) {
-    if (!stac.alive) {
-      stac.respawnTimer--;
-      if (stac.respawnTimer <= 0) {
-        stac.alive = true;
-        stac.state = 'IDLE';
-        stac.y = stac.originY;
-        stac.vy = 0;
-        stac.shakeTimer = 0;
-        stac.respawnTimer = 260;
+function updateFallingHazards() {
+  for (const h of fallingHazards) {
+    if (!h.alive) {
+      h.respawnTimer--;
+      if (h.respawnTimer <= 0) {
+        h.alive = true;
+        h.state = 'IDLE';
+        h.y = h.originY;
+        h.vy = 0;
+        h.shakeTimer = 0;
+        h.respawnTimer = 250;
       }
       continue;
     }
 
-    const playerCenterX = player.x + player.w / 2;
-    const stacCenterX = stac.x + stac.w / 2;
+    const pCenter = player.x + player.w / 2;
+    const hCenter = h.x + h.w / 2;
 
-    if (stac.state === 'IDLE') {
-      if (Math.abs(playerCenterX - stacCenterX) < stac.triggerRange && player.y > stac.y) {
-        stac.state = 'SHAKING';
-        stac.shakeTimer = 26;
+    if (h.state === 'IDLE') {
+      if (Math.abs(pCenter - hCenter) < h.triggerRange && player.y > h.y) {
+        h.state = 'SHAKING';
+        h.shakeTimer = 26;
       }
-    } else if (stac.state === 'SHAKING') {
-      stac.shakeTimer--;
-      if (stac.shakeTimer <= 0) {
-        stac.state = 'FALLING';
-        stac.vy = 2.5;
+    } else if (h.state === 'SHAKING') {
+      h.shakeTimer--;
+      if (h.shakeTimer <= 0) {
+        h.state = 'FALLING';
+        h.vy = 2.6;
         SFX.stalactiteFall();
       }
-    } else if (stac.state === 'FALLING') {
-      stac.vy = Math.min(10.5, stac.vy + 0.42);
-      stac.y += stac.vy;
+    } else if (h.state === 'FALLING') {
+      h.vy = Math.min(10.8, h.vy + 0.42);
+      h.y += h.vy;
 
-      if (rectsOverlap(player, stac)) {
-        stac.alive = false;
-        spawnParticles(stac.x + stac.w / 2, stac.y + stac.h, '#caf0f8', 14);
+      if (rectsOverlap(player, h)) {
+        h.alive = false;
+        spawnParticles(h.x + h.w / 2, h.y + h.h, h.kind === 'ashRock' ? '#ff6b00' : '#caf0f8', 14);
         damagePlayer();
         continue;
       }
 
-      let hitGround = stac.y + stac.h >= LEVEL_HEIGHT;
+      let hitGround = h.y + h.h >= (lava ? lava.currentY : LEVEL_HEIGHT);
       for (const plat of platforms) {
-        if (plat.type !== 'wall' && rectsOverlap(stac, plat)) {
+        if (plat.type !== 'wall' && rectsOverlap(h, plat)) {
           hitGround = true;
           break;
         }
       }
-
       if (hitGround) {
-        stac.alive = false;
-        spawnParticles(stac.x + stac.w / 2, stac.y + stac.h, '#caf0f8', 12);
+        h.alive = false;
+        spawnParticles(h.x + h.w / 2, h.y + h.h, h.kind === 'ashRock' ? '#ff6b00' : '#caf0f8', 12);
       }
+    }
+  }
+}
+
+function updateBoss() {
+  if (!boss || !boss.active || !boss.alive) return;
+
+  if (boss.hurtTimer > 0) boss.hurtTimer--;
+  boss.phase = boss.hp <= 3 ? 2 : 1;
+  boss.timer++;
+
+  const isGolgora = boss.type === 'golgora';
+  const spdMult = (boss.phase === 2 ? 1.45 : 1.0) * (isGolgora ? 1.12 : 1.0);
+
+  if (isGolgora && boss.phase === 2) {
+    if (boss.telegraphTimer > 0) {
+      boss.telegraphTimer--;
+      if (boss.telegraphTimer === 0 && boss.grounded) {
+        boss.grounded = false;
+        boss.isLeaping = true;
+        boss.vy = -13.2;
+        const dirToPlayer = player.x + player.w / 2 < boss.x + boss.w / 2 ? -1 : 1;
+        boss.vx = dirToPlayer * 5.2;
+        spawnParticles(boss.x + boss.w / 2, boss.y + boss.h, '#ff9e00', 14);
+      }
+    } else if (!boss.grounded) {
+      boss.x += boss.vx;
+      boss.vy += GRAVITY * 0.85;
+      boss.y += boss.vy;
+      if (boss.x <= boss.arenaMinX + 20) { boss.x = boss.arenaMinX + 20; boss.vx = Math.abs(boss.vx); }
+      if (boss.x + boss.w >= boss.arenaMaxX - 20) { boss.x = boss.arenaMaxX - 20 - boss.w; boss.vx = -Math.abs(boss.vx); }
+
+      if (boss.y + boss.h >= 460 && boss.vy > 0) {
+        boss.y = 460 - boss.h;
+        boss.vy = 0;
+        boss.grounded = true;
+        boss.isLeaping = false;
+        boss.quakeTimer = 115;
+        boss.vx = (boss.x < 480 ? 1 : -1) * 2.5;
+
+        SFX.quake();
+        spawnParticles(boss.x + boss.w / 2, 460, '#ff6b00', 26);
+        shockwaves.push(
+          { x: boss.x + boss.w / 2 - 14, y: 440, w: 28, h: 20, vx: -6.2, life: 95 },
+          { x: boss.x + boss.w / 2 - 14, y: 440, w: 28, h: 20, vx: 6.2, life: 95 }
+        );
+      }
+    } else {
+      boss.x += boss.vx * spdMult;
+      if (boss.x <= boss.arenaMinX + 20) { boss.x = boss.arenaMinX + 20; boss.vx = Math.abs(boss.vx); }
+      if (boss.x + boss.w >= boss.arenaMaxX - 20) { boss.x = boss.arenaMaxX - 20 - boss.w; boss.vx = -Math.abs(boss.vx); }
+
+      boss.quakeTimer--;
+      if (boss.quakeTimer <= 0) {
+        boss.telegraphTimer = 34;
+        boss.vx = 0;
+      }
+    }
+  } else {
+    boss.x += boss.vx * spdMult;
+    if (boss.x <= boss.arenaMinX + 20) { boss.x = boss.arenaMinX + 20; boss.vx = Math.abs(boss.vx); }
+    if (boss.x + boss.w >= boss.arenaMaxX - 20) { boss.x = boss.arenaMaxX - 20 - boss.w; boss.vx = -Math.abs(boss.vx); }
+  }
+
+  const shootInterval = boss.phase === 2 ? 65 : 95;
+  if (boss.timer % shootInterval === 0 && !boss.isLeaping) {
+    const dirToPlayer = player.x < boss.x ? -1 : 1;
+    if (isGolgora) {
+      SFX.magmaShot();
+      projectiles.push({ kind: 'magma', x: boss.x + boss.w / 2, y: boss.y + 36, w: 20, h: 20, vx: dirToPlayer * (boss.phase === 2 ? 5.6 : 4.2), vy: -3.2 });
+    } else {
+      SFX.icicle();
+      projectiles.push({ kind: 'icicle', x: boss.x + boss.w / 2, y: boss.y + 34, w: 24, h: 10, vx: dirToPlayer * (boss.phase === 2 ? 6.2 : 4.6), vy: 0 });
+      if (boss.phase === 2) {
+        projectiles.push({ kind: 'icicle', x: boss.x + boss.w / 2, y: boss.y + 18, w: 20, h: 12, vx: dirToPlayer * 3.8, vy: -6.5 });
+      }
+    }
+  }
+
+  if (rectsOverlap(player, boss)) {
+    const stompBoss = player.vy > 0 && (player.y + player.h - player.vy) <= boss.y + 26;
+    if (stompBoss && boss.hurtTimer === 0) {
+      boss.hp--;
+      boss.hurtTimer = 45;
+      player.vy = -12.5;
+      player.doubleJumpReady = progress.hasDoubleJump;
+      player.vx = (player.x < boss.x ? -1 : 1) * 5;
+      spawnParticles(boss.x + boss.w / 2, boss.y + 15, isGolgora ? '#ff7b00' : '#00f0ff', 22);
+      if (boss.hp <= 0) {
+        boss.alive = false;
+        shockwaves = [];
+        player.score += 1000;
+        if (isGolgora) {
+          if (!progress.pieces.includes(2)) progress.pieces.push(2);
+          progress.hasFireDash = true;
+        } else {
+          if (!progress.pieces.includes(1)) progress.pieces.push(1);
+          progress.hasDoubleJump = true;
+        }
+        saveProgress();
+        SFX.victory();
+        screenState = 'VICTORY';
+        spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#ffd166', 50);
+      } else {
+        SFX.bossHit();
+      }
+    } else {
+      damagePlayer();
     }
   }
 }
@@ -768,15 +1087,17 @@ function updateStalactites() {
 function update() {
   if (screenState === 'STAGE_CARD') {
     stageCardTimer--;
-    if (stageCardTimer <= 0) {
-      activateStage(currentStageIdx, pendingScore, pendingOverrideHint);
-    }
+    if (stageCardTimer <= 0) activateStage(currentStageIdx, pendingScore, pendingOverrideHint);
     return;
   }
-
   if (screenState !== 'PLAYING') return;
-
   if (messageTimer > 0) messageTimer--;
+
+  if (lava) {
+    lava.currentY = lava.baseY + Math.sin(Date.now() * lava.speed) * lava.amp;
+  }
+
+  updateSinkingPlatforms();
 
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -789,9 +1110,14 @@ function update() {
 
   if (player.invuln > 0) player.invuln--;
   if (player.wingsTimer > 0) player.wingsTimer--;
+  if (player.dashCooldown > 0) player.dashCooldown--;
+  if (player.dashTimer > 0) {
+    player.dashTimer--;
+    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ff9e00', 2);
+  }
 
   const wantOrb = keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyK'];
-  if (wantOrb && !player.orbOverheated && player.orbEnergy > 0) {
+  if (wantOrb && !player.orbOverheated && player.orbEnergy > 0 && player.dashTimer <= 0) {
     if (!player.isOrb) {
       player.y += (player.normalH - player.orbH);
       player.h = player.orbH;
@@ -799,9 +1125,7 @@ function update() {
       SFX.orbStart();
     }
     player.orbEnergy -= 0.75;
-    if (Math.random() < 0.35) {
-      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#00f0ff', 1);
-    }
+    if (Math.random() < 0.35) spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#00f0ff', 1);
     if (player.orbEnergy <= 0) {
       player.orbEnergy = 0;
       player.orbOverheated = true;
@@ -816,9 +1140,7 @@ function update() {
       player.isOrb = false;
     }
     player.orbEnergy = Math.min(player.maxOrbEnergy, player.orbEnergy + 0.45);
-    if (player.orbOverheated && player.orbEnergy >= 35) {
-      player.orbOverheated = false;
-    }
+    if (player.orbOverheated && player.orbEnergy >= 35) player.orbOverheated = false;
   }
 
   const moveLeft = keys['ArrowLeft'] || keys['KeyA'];
@@ -826,25 +1148,19 @@ function update() {
   const accel = player.onIce ? player.speed * 0.45 : player.speed;
   const maxSpd = player.isOrb ? player.orbMaxSpeed : player.maxSpeed;
 
-  if (moveLeft) {
-    player.vx -= accel;
-    player.facing = -1;
+  if (player.dashTimer <= 0) {
+    if (moveLeft) { player.vx -= accel; player.facing = -1; }
+    if (moveRight) { player.vx += accel; player.facing = 1; }
+    if (player.isOrb && Math.abs(player.vx) < 4.5 && (moveLeft || moveRight)) {
+      player.vx = player.facing * 5.5;
+    }
+    if (!moveLeft && !moveRight) {
+      player.vx *= player.onIce ? FRICTION_ICE : FRICTION_NORMAL;
+    }
+    if (player.vx > maxSpd) player.vx = maxSpd;
+    if (player.vx < -maxSpd) player.vx = -maxSpd;
+    if (Math.abs(player.vx) < 0.08) player.vx = 0;
   }
-  if (moveRight) {
-    player.vx += accel;
-    player.facing = 1;
-  }
-
-  if (player.isOrb && Math.abs(player.vx) < 4.5 && (moveLeft || moveRight)) {
-    player.vx = player.facing * 5.5;
-  }
-
-  if (!moveLeft && !moveRight) {
-    player.vx *= player.onIce ? FRICTION_ICE : FRICTION_NORMAL;
-  }
-  if (player.vx > maxSpd) player.vx = maxSpd;
-  if (player.vx < -maxSpd) player.vx = -maxSpd;
-  if (Math.abs(player.vx) < 0.08) player.vx = 0;
 
   if (player.grounded && Math.abs(player.vx) > 0.4) {
     player.runCycle += Math.abs(player.vx) * 0.14;
@@ -864,7 +1180,7 @@ function update() {
     }
   }
 
-  player.vy += GRAVITY;
+  if (player.dashTimer <= 0) player.vy += GRAVITY;
   player.y += player.vy;
   player.grounded = false;
   player.onIce = false;
@@ -884,10 +1200,18 @@ function update() {
     }
   }
 
+  if (lava && player.y + player.h > lava.currentY + 12) {
+    player.y = lava.currentY - player.h - 14;
+    player.vy = -12.5;
+    damagePlayer();
+    if (screenState === 'GAMEOVER') return;
+  }
+
   if (player.y > LEVEL_HEIGHT + 40) {
     player.hp = 0;
     SFX.hurt();
     screenState = 'GAMEOVER';
+    return;
   }
 
   updateCollectibles();
@@ -899,7 +1223,7 @@ function update() {
       SFX.switchOn();
       spawnParticles(sw.x + sw.w / 2, sw.y + sw.h / 2, '#ffd166', 20);
       if (isPortalUnlocked()) {
-        customHint = 'LÚMEN: ¡Interruptores activos! Avanza hacia el portal verde.';
+        customHint = 'LÚMEN: ¡Interruptores activos! Avanza hacia el portal.';
         messageTimer = 160;
       }
     }
@@ -913,94 +1237,41 @@ function update() {
   }
 
   updateEnemies();
-  updateStalactites();
+  updateFallingHazards();
+  updateBoss();
 
-  if (boss && boss.active && boss.alive) {
-    if (boss.hurtTimer > 0) boss.hurtTimer--;
-    boss.phase = boss.hp <= 3 ? 2 : 1;
-    boss.timer++;
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const sw = shockwaves[i];
+    sw.x += sw.vx;
+    sw.life--;
+    if (Math.random() < 0.35) spawnParticles(sw.x + sw.w / 2, sw.y + sw.h, '#ff9e00', 1);
 
-    const spdMult = boss.phase === 2 ? 1.45 : 1.0;
-    boss.x += boss.vx * spdMult;
-    if (boss.x <= boss.arenaMinX + 20) {
-      boss.x = boss.arenaMinX + 20;
-      boss.vx = Math.abs(boss.vx);
+    if (rectsOverlap(player, sw)) {
+      damagePlayer();
     }
-    if (boss.x + boss.w >= boss.arenaMaxX - 20) {
-      boss.x = boss.arenaMaxX - 20 - boss.w;
-      boss.vx = -Math.abs(boss.vx);
-    }
-
-    const shootInterval = boss.phase === 2 ? 65 : 95;
-    if (boss.timer % shootInterval === 0) {
-      SFX.icicle();
-      const dirToPlayer = player.x < boss.x ? -1 : 1;
-      icicles.push({
-        x: boss.x + boss.w / 2,
-        y: boss.y + 34,
-        w: 24,
-        h: 10,
-        vx: dirToPlayer * (boss.phase === 2 ? 6.2 : 4.6),
-        vy: 0
-      });
-      if (boss.phase === 2) {
-        icicles.push({
-          x: boss.x + boss.w / 2,
-          y: boss.y + 18,
-          w: 20,
-          h: 12,
-          vx: dirToPlayer * 3.8,
-          vy: -6.5
-        });
-      }
-    }
-
-    if (rectsOverlap(player, boss)) {
-      const stompBoss = player.vy > 0 && (player.y + player.h - player.vy) <= boss.y + 26;
-      if (stompBoss && boss.hurtTimer === 0) {
-        boss.hp--;
-        boss.hurtTimer = 45;
-        player.vy = -12.5;
-        player.doubleJumpReady = progress.hasDoubleJump;
-        player.vx = (player.x < boss.x ? -1 : 1) * 5;
-        spawnParticles(boss.x + boss.w / 2, boss.y + 15, '#00f0ff', 22);
-        if (boss.hp <= 0) {
-          boss.alive = false;
-          player.score += 1000;
-          if (!progress.pieces.includes(1)) progress.pieces.push(1);
-          progress.hasDoubleJump = true;
-          saveProgress();
-          SFX.victory();
-          screenState = 'VICTORY';
-          spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#ffd166', 50);
-        } else {
-          SFX.bossHit();
-        }
-      } else {
-        damagePlayer();
-      }
+    if (sw.life <= 0 || sw.x < -60 || sw.x > canvas.width + 60) {
+      shockwaves.splice(i, 1);
     }
   }
 
-  for (let i = icicles.length - 1; i >= 0; i--) {
-    const ic = icicles[i];
-    ic.x += ic.vx;
-    ic.y += ic.vy;
-    if (ic.vy !== 0) ic.vy += 0.22;
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const pr = projectiles[i];
+    pr.x += pr.vx;
+    pr.y += pr.vy;
+    if (pr.kind === 'magma' || pr.vy !== 0) pr.vy += 0.22;
 
-    if (rectsOverlap(player, ic)) {
+    if (rectsOverlap(player, pr)) {
       damagePlayer();
-      spawnParticles(ic.x, ic.y, '#a8f9ff', 10);
-      icicles.splice(i, 1);
+      spawnParticles(pr.x, pr.y, pr.kind === 'magma' ? '#ff6b00' : '#a8f9ff', 10);
+      projectiles.splice(i, 1);
       continue;
     }
-
-    if (ic.x < -50 || ic.x > st.width + 50 || ic.y > LEVEL_HEIGHT) {
-      icicles.splice(i, 1);
+    if (pr.x < -50 || pr.x > st.width + 50 || pr.y > LEVEL_HEIGHT) {
+      projectiles.splice(i, 1);
     }
   }
 
-  if (st.hasBoss) {
+  if (st.bossType) {
     cameraX = 0;
   } else {
     const targetCam = player.x - canvas.width * 0.35;
@@ -1008,182 +1279,7 @@ function update() {
   }
 }
 
-// --- DIBUJO DE ESTRELLAS Y VIDAS EXTRA ---
-function drawCollectibles() {
-  const bob = Math.sin(Date.now() * 0.006) * 4;
-  for (const item of collectibles) {
-    if (item.collected) continue;
-    const cx = item.x + item.w / 2;
-    const cy = item.y + item.h / 2 + bob;
-
-    ctx.save();
-    if (item.type === 'star') {
-      ctx.translate(cx, cy);
-      ctx.rotate(Math.sin(Date.now() * 0.004) * 0.25);
-      ctx.shadowColor = '#ffd166';
-      ctx.shadowBlur = 10;
-      ctx.fillStyle = '#ffd166';
-      ctx.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const ang = (i * Math.PI) / 5 - Math.PI / 2;
-        const r = i % 2 === 0 ? 11 : 5;
-        const px = Math.cos(ang) * r;
-        const py = Math.sin(ang) * r;
-        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#fff3b0';
-      ctx.beginPath();
-      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (item.type === 'life') {
-      ctx.shadowColor = '#00f5d4';
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = '#06d6a0';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 12, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#e0fbfc';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Cruz de energía / 1UP
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx - 5, cy - 1.8, 10, 3.6);
-      ctx.fillRect(cx - 1.8, cy - 5, 3.6, 10);
-    }
-    ctx.restore();
-  }
-}
-
-function drawEnemies() {
-  for (const en of enemies) {
-    if (!en.alive) continue;
-    ctx.save();
-
-    if (en.type === 'roller') {
-      ctx.translate(en.x + en.w / 2, en.y + en.h / 2);
-      ctx.rotate(Date.now() * 0.008 * Math.sign(en.vx));
-      ctx.fillStyle = '#56cfe1';
-      ctx.beginPath();
-      for (let i = 0; i < 6; i++) {
-        const ang = (i * Math.PI) / 3;
-        const rx = Math.cos(ang) * 16;
-        const ry = Math.sin(ang) * 16;
-        i === 0 ? ctx.moveTo(rx, ry) : ctx.lineTo(rx, ry);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(0, 0, 5, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (en.type === 'hopper') {
-      const cx = en.x + en.w / 2;
-      const cy = en.y + en.h / 2;
-      const stretch = en.vy < 0 ? 1.18 : (en.vy > 0 ? 0.86 : 1.0);
-      ctx.translate(cx, cy);
-      ctx.scale(2 - stretch, stretch);
-
-      ctx.fillStyle = '#caf0f8';
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const ang = (i * Math.PI) / 4;
-        const r = i % 2 === 0 ? 15 : 8;
-        const px = Math.cos(ang) * r;
-        const py = Math.sin(ang) * r;
-        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#00b4d8';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = '#071124';
-      ctx.beginPath();
-      ctx.arc(-4, -1, 2.2, 0, Math.PI * 2);
-      ctx.arc(4, -1, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (en.type === 'penguin') {
-      const x = en.x;
-      const y = en.y;
-      const f = Math.sign(en.vx) || 1;
-      const isCharging = (en.timer % 150) > 110;
-
-      ctx.fillStyle = '#1e293b';
-      drawRoundedRect(x + 4, y + 6, en.w - 8, en.h - 8, 7);
-      ctx.fill();
-
-      ctx.fillStyle = '#e2e8f0';
-      drawRoundedRect(x + 9, y + 14, en.w - 18, en.h - 18, 5);
-      ctx.fill();
-
-      ctx.fillStyle = '#64748b';
-      drawRoundedRect(x + 5, y + 1, en.w - 10, 12, 4);
-      ctx.fill();
-
-      ctx.fillStyle = isCharging ? '#ff4d6d' : '#00f0ff';
-      const eyeX = f === 1 ? x + 16 : x + 7;
-      ctx.fillRect(eyeX, y + 5, 9, 4);
-
-      ctx.fillStyle = '#fb8500';
-      ctx.beginPath();
-      if (f === 1) {
-        ctx.moveTo(x + en.w - 4, y + 14);
-        ctx.lineTo(x + en.w + 5, y + 17);
-        ctx.lineTo(x + en.w - 4, y + 20);
-      } else {
-        ctx.moveTo(x + 4, y + 14);
-        ctx.lineTo(x - 5, y + 17);
-        ctx.lineTo(x + 4, y + 20);
-      }
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    ctx.restore();
-  }
-}
-
-function drawStalactites() {
-  for (const stac of stalactites) {
-    if (!stac.alive) continue;
-    const jitterX = stac.state === 'SHAKING' ? (Math.random() - 0.5) * 5 : 0;
-
-    ctx.save();
-    ctx.translate(stac.x + jitterX, stac.y);
-
-    if (stac.state === 'SHAKING') {
-      ctx.strokeStyle = 'rgba(255, 209, 102, 0.7)';
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(stac.w / 2, stac.h);
-      ctx.lineTo(stac.w / 2, stac.h + 90);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    const grad = ctx.createLinearGradient(0, 0, 0, stac.h);
-    grad.addColorStop(0, '#48cae4');
-    grad.addColorStop(1, '#caf0f8');
-    ctx.fillStyle = grad;
-
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(stac.w, 0);
-    ctx.lineTo(stac.w / 2, stac.h);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.restore();
-  }
-}
-
+// --- DIBUJO DE A-17, AURELIA, GÓLGORA Y ONDAS SÍSMICAS ---
 function drawPlayerA17() {
   if (player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0) return;
 
@@ -1197,18 +1293,10 @@ function drawPlayerA17() {
     ctx.shadowBlur = player.wingsTimer > 0 ? 14 : 6;
     const backX = player.facing === 1 ? player.x + 6 : player.x + player.w - 6;
     const dir = -player.facing;
-
     ctx.beginPath();
     ctx.moveTo(backX, player.y + 17);
     ctx.lineTo(backX + dir * wingSpan, player.y + 3);
     ctx.lineTo(backX + dir * (wingSpan * 0.72), player.y + 21);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(backX, player.y + 24);
-    ctx.lineTo(backX + dir * (wingSpan * 0.85), player.y + 25);
-    ctx.lineTo(backX + dir * (wingSpan * 0.45), player.y + 34);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -1218,234 +1306,282 @@ function drawPlayerA17() {
     const cx = player.x + player.w / 2;
     const cy = player.y + player.h / 2;
     const rot = Date.now() * 0.02 * player.facing;
-
     ctx.save();
     ctx.shadowColor = '#00f0ff';
     ctx.shadowBlur = 16;
-
     ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 20, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = '#72efdd';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 15, rot, rot + Math.PI * 1.35);
-    ctx.stroke();
-
+    ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#72efdd'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(cx, cy, 15, rot, rot + Math.PI * 1.35); ctx.stroke();
     ctx.fillStyle = '#00f0ff';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 12, 0, Math.PI * 2);
-    ctx.fill();
-
+    ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     return;
   }
 
-  const x = player.x;
-  const y = player.y;
-  const w = player.w;
-  const f = player.facing;
+  const x = player.x, y = player.y, w = player.w, f = player.facing;
   const step = Math.sin(player.runCycle) * 4;
-
   ctx.save();
 
   ctx.fillStyle = '#475569';
   ctx.fillRect(x + 7, y + 31, 6, 8 + (player.grounded ? step : -2));
   ctx.fillRect(x + 17, y + 31, 6, 8 + (player.grounded ? -step : 2));
-
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(x + 6, y + 37 + (player.grounded ? step : -2), 8, 6);
   ctx.fillRect(x + 16, y + 37 + (player.grounded ? -step : 2), 8, 6);
 
   ctx.fillStyle = '#334155';
   ctx.fillRect(x + 7, y + 27, w - 14, 5);
-
   ctx.fillStyle = '#f1f5f9';
   drawRoundedRect(x + 5, y + 14, w - 10, 15, 4);
   ctx.fill();
 
-  ctx.fillStyle = '#94a3b8';
-  drawRoundedRect(x + 2, y + 14, 6, 8, 2);
-  ctx.fill();
-  drawRoundedRect(x + w - 8, y + 14, 6, 8, 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#cbd5e1';
-  const armX = f === 1 ? x + 13 : x + 9;
-  ctx.fillRect(armX, y + 18 - step * 0.4, 7, 11);
+  ctx.fillStyle = progress.hasFireDash ? '#ff7b00' : '#94a3b8';
+  drawRoundedRect(x + 2, y + 14, 6, 8, 2); ctx.fill();
+  drawRoundedRect(x + w - 8, y + 14, 6, 8, 2); ctx.fill();
 
   const coreGlow = 0.65 + Math.sin(Date.now() * 0.012) * 0.35;
-  ctx.shadowColor = '#00f0ff';
+  ctx.shadowColor = player.dashTimer > 0 ? '#ff6b00' : '#00f0ff';
   ctx.shadowBlur = 10;
-  ctx.fillStyle = `rgba(0, 240, 255, ${coreGlow})`;
-  ctx.beginPath();
-  ctx.arc(x + w / 2 + f * 2, y + 21, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(x + w / 2 + f * 2, y + 21, 1.8, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = player.dashTimer > 0 ? '#ff9e00' : `rgba(0, 240, 255, ${coreGlow})`;
+  ctx.beginPath(); ctx.arc(x + w / 2 + f * 2, y + 21, 4, 0, Math.PI * 2); ctx.fill();
   ctx.shadowBlur = 0;
 
   ctx.fillStyle = '#ffffff';
   drawRoundedRect(x + 5, y, w - 10, 14, 5);
   ctx.fill();
 
-  ctx.fillStyle = '#64748b';
-  ctx.fillRect(x + 11, y - 2, 8, 3);
-
   ctx.shadowColor = '#00f0ff';
   ctx.shadowBlur = 8;
   ctx.fillStyle = '#00f0ff';
-  const visorX = f === 1 ? x + 14 : x + 6;
-  drawRoundedRect(visorX, y + 4, 10, 5, 2);
+  drawRoundedRect(f === 1 ? x + 14 : x + 6, y + 4, 10, 5, 2);
   ctx.fill();
-
   ctx.restore();
 }
 
-function drawBossAurelia() {
+function drawBoss() {
   if (!boss || !boss.alive) return;
-
   ctx.save();
-  if (boss.hurtTimer > 0 && Math.floor(boss.hurtTimer / 4) % 2 === 0) {
-    ctx.globalAlpha = 0.5;
-  }
+  if (boss.hurtTimer > 0 && Math.floor(boss.hurtTimer / 4) % 2 === 0) ctx.globalAlpha = 0.5;
 
-  const cx = boss.x + boss.w / 2;
+  const jitter = boss.telegraphTimer > 0 ? (Math.random() - 0.5) * 7 : 0;
+  const cx = boss.x + boss.w / 2 + jitter;
   const topY = boss.y;
   const isPhase2 = boss.phase === 2;
+
+  if (boss.type === 'golgora') {
+    if (boss.telegraphTimer > 0) {
+      ctx.strokeStyle = '#ffbe0b';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(boss.x - 6, boss.y - 6, boss.w + 12, boss.h + 12);
+      ctx.setLineDash([]);
+    }
+
+    const legWave = boss.isLeaping ? -6 : Math.sin(Date.now() * 0.012) * 5;
+    ctx.fillStyle = '#2b1914';
+    ctx.fillRect(boss.x + 12 + jitter, topY + 62, 18, 33 + legWave * 0.4);
+    ctx.fillRect(boss.x + boss.w - 30 + jitter, topY + 62, 18, 33 - legWave * 0.4);
+
+    const grad = ctx.createLinearGradient(cx, topY + 14, cx, topY + 78);
+    grad.addColorStop(0, isPhase2 ? '#ff4d00' : '#6b2d1b');
+    grad.addColorStop(1, '#1f0d0a');
+    ctx.fillStyle = grad;
+    drawRoundedRect(boss.x + 4 + jitter, topY + 16, boss.w - 8, 60, 12);
+    ctx.fill();
+    ctx.strokeStyle = boss.telegraphTimer > 0 ? '#fff3b0' : '#ff9e00';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffbe0b';
+    ctx.beginPath();
+    ctx.moveTo(cx - 18, topY + 34); ctx.lineTo(cx - 6, topY + 52); ctx.lineTo(cx - 14, topY + 70);
+    ctx.moveTo(cx + 18, topY + 34); ctx.lineTo(cx + 6, topY + 52); ctx.lineTo(cx + 14, topY + 70);
+    ctx.stroke();
+
+    ctx.fillStyle = isPhase2 ? '#fff3b0' : '#ff5400';
+    ctx.fillRect(cx - 20, topY + 42, 14, 7);
+    ctx.fillRect(cx + 6, topY + 42, 14, 7);
+
+    ctx.shadowColor = '#ff6b00'; ctx.shadowBlur = 16;
+    ctx.fillStyle = '#ffbe0b';
+    ctx.beginPath(); ctx.arc(cx, topY + 12, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // Aurelia, Reina del Frío
   const legWave = Math.sin(Date.now() * 0.016) * 7;
-
   ctx.strokeStyle = isPhase2 ? '#e0aaff' : '#bde0fe';
-  ctx.lineWidth = 4.5;
-  ctx.lineCap = 'round';
-
+  ctx.lineWidth = 4.5; ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(boss.x + 16, topY + 62);
-  ctx.lineTo(boss.x - 12, topY + 52 - legWave * 0.5);
-  ctx.lineTo(boss.x - 18, topY + 95 + legWave);
-  ctx.moveTo(boss.x + 26, topY + 68);
-  ctx.lineTo(boss.x + 4, topY + 72 + legWave * 0.5);
-  ctx.lineTo(boss.x - 2, topY + 95 - legWave);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(boss.x + boss.w - 16, topY + 62);
-  ctx.lineTo(boss.x + boss.w + 12, topY + 52 + legWave * 0.5);
-  ctx.lineTo(boss.x + boss.w + 18, topY + 95 - legWave);
-  ctx.moveTo(boss.x + boss.w - 26, topY + 68);
-  ctx.lineTo(boss.x + boss.w - 4, topY + 72 - legWave * 0.5);
-  ctx.lineTo(boss.x + boss.w + 2, topY + 95 + legWave);
+  ctx.moveTo(boss.x + 16, topY + 62); ctx.lineTo(boss.x - 12, topY + 52 - legWave * 0.5); ctx.lineTo(boss.x - 18, topY + 95 + legWave);
+  ctx.moveTo(boss.x + boss.w - 16, topY + 62); ctx.lineTo(boss.x + boss.w + 12, topY + 52 + legWave * 0.5); ctx.lineTo(boss.x + boss.w + 18, topY + 95 - legWave);
   ctx.stroke();
 
   const shellGrad = ctx.createLinearGradient(cx, topY + 18, cx, topY + 78);
-  if (isPhase2) {
-    shellGrad.addColorStop(0, '#9d4edd');
-    shellGrad.addColorStop(1, '#3c096c');
-  } else {
-    shellGrad.addColorStop(0, '#4cc9f0');
-    shellGrad.addColorStop(1, '#1d4ed8');
-  }
+  shellGrad.addColorStop(0, isPhase2 ? '#9d4edd' : '#4cc9f0');
+  shellGrad.addColorStop(1, isPhase2 ? '#3c096c' : '#1d4ed8');
   ctx.fillStyle = shellGrad;
   ctx.beginPath();
-  ctx.moveTo(cx, topY + 18);
-  ctx.lineTo(boss.x + boss.w - 6, topY + 42);
-  ctx.lineTo(boss.x + boss.w, topY + 72);
-  ctx.lineTo(cx, topY + 80);
-  ctx.lineTo(boss.x, topY + 72);
-  ctx.lineTo(boss.x + 6, topY + 42);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = '#e0fbfc';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = '#caf0f8';
-  ctx.beginPath();
-  ctx.moveTo(boss.x + 6, topY + 42);
-  ctx.lineTo(boss.x - 10, topY + 26);
-  ctx.lineTo(boss.x + 18, topY + 34);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(boss.x + boss.w - 6, topY + 42);
-  ctx.lineTo(boss.x + boss.w + 10, topY + 26);
-  ctx.lineTo(boss.x + boss.w - 18, topY + 34);
-  ctx.closePath();
-  ctx.fill();
+  ctx.moveTo(cx, topY + 18); ctx.lineTo(boss.x + boss.w - 6, topY + 42); ctx.lineTo(boss.x + boss.w, topY + 72);
+  ctx.lineTo(cx, topY + 80); ctx.lineTo(boss.x, topY + 72); ctx.lineTo(boss.x + 6, topY + 42);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#e0fbfc'; ctx.lineWidth = 2; ctx.stroke();
 
   ctx.fillStyle = '#071124';
-  drawRoundedRect(cx - 22, topY + 46, 44, 14, 5);
-  ctx.fill();
-
+  drawRoundedRect(cx - 22, topY + 46, 44, 14, 5); ctx.fill();
   ctx.fillStyle = isPhase2 ? '#ff006e' : '#00f5d4';
-  ctx.beginPath();
-  ctx.arc(cx - 10, topY + 53, 3.5, 0, Math.PI * 2);
-  ctx.arc(cx + 10, topY + 53, 3.5, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(cx - 10, topY + 53, 3.5, 0, Math.PI * 2); ctx.arc(cx + 10, topY + 53, 3.5, 0, Math.PI * 2); ctx.fill();
 
-  const coreY = topY + 11;
-  ctx.shadowColor = '#00f5d4';
-  ctx.shadowBlur = 14;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(cx, coreY, 14, Date.now() * 0.008, Date.now() * 0.008 + Math.PI * 1.4);
-  ctx.stroke();
-
+  ctx.shadowColor = '#00f5d4'; ctx.shadowBlur = 14;
   ctx.fillStyle = '#00f5d4';
-  ctx.beginPath();
-  ctx.arc(cx, coreY, 9.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(cx, coreY, 4, 0, Math.PI * 2);
-  ctx.fill();
-
+  ctx.beginPath(); ctx.arc(cx, topY + 11, 9.5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
-function draw() {
-  if (screenState === 'TITLE') {
-    drawTitleScreen();
-    return;
+function drawShockwaves() {
+  for (const sw of shockwaves) {
+    ctx.save();
+    ctx.shadowColor = '#ff6b00';
+    ctx.shadowBlur = 14;
+    const grad = ctx.createLinearGradient(0, sw.y, 0, sw.y + sw.h);
+    grad.addColorStop(0, '#fff3b0');
+    grad.addColorStop(0.45, '#ff7b00');
+    grad.addColorStop(1, '#d00000');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    if (sw.vx < 0) {
+      ctx.moveTo(sw.x, sw.y + sw.h);
+      ctx.lineTo(sw.x + 12, sw.y);
+      ctx.lineTo(sw.x + sw.w, sw.y + sw.h);
+    } else {
+      ctx.moveTo(sw.x, sw.y + sw.h);
+      ctx.lineTo(sw.x + sw.w - 12, sw.y);
+      ctx.lineTo(sw.x + sw.w, sw.y + sw.h);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
-  if (screenState === 'WORLD_SELECT') {
-    drawWorldSelectScreen();
-    return;
-  }
-  if (screenState === 'STAGE_CARD') {
-    drawStageCardScreen();
-    return;
-  }
+}
 
+function drawCollectibles() {
+  const bob = Math.sin(Date.now() * 0.006) * 4;
+  for (const item of collectibles) {
+    if (item.collected) continue;
+    const cx = item.x + item.w / 2;
+    const cy = item.y + item.h / 2 + bob;
+    ctx.save();
+    if (item.type === 'star') {
+      ctx.translate(cx, cy);
+      ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 10;
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const ang = (i * Math.PI) / 5 - Math.PI / 2;
+        const r = i % 2 === 0 ? 11 : 5;
+        i === 0 ? ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r) : ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+      }
+      ctx.closePath(); ctx.fill();
+    } else {
+      ctx.shadowColor = '#00f5d4'; ctx.shadowBlur = 14;
+      ctx.fillStyle = '#06d6a0';
+      ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 5, cy - 1.8, 10, 3.6);
+      ctx.fillRect(cx - 1.8, cy - 5, 3.6, 10);
+    }
+    ctx.restore();
+  }
+}
+
+function drawEnemies() {
+  for (const en of enemies) {
+    if (!en.alive) continue;
+    ctx.save();
+    if (en.type === 'roller' || en.type === 'emberRoller') {
+      const isEmber = en.type === 'emberRoller';
+      ctx.translate(en.x + en.w / 2, en.y + en.h / 2);
+      ctx.rotate(Date.now() * 0.008 * Math.sign(en.vx));
+      ctx.fillStyle = isEmber ? '#ff6b00' : '#56cfe1';
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const ang = (i * Math.PI) / 3;
+        i === 0 ? ctx.moveTo(Math.cos(ang) * 16, Math.sin(ang) * 16) : ctx.lineTo(Math.cos(ang) * 16, Math.sin(ang) * 16);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = isEmber ? '#fff3b0' : '#ffffff';
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+    } else if (en.type === 'hopper' || en.type === 'magmaHopper') {
+      const isMagma = en.type === 'magmaHopper';
+      const cx = en.x + en.w / 2, cy = en.y + en.h / 2;
+      ctx.fillStyle = isMagma ? '#ff5400' : '#caf0f8';
+      ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#071124';
+      ctx.fillRect(cx - 6, cy - 3, 4, 4); ctx.fillRect(cx + 2, cy - 3, 4, 4);
+    } else {
+      const isSlag = en.type === 'slagSentinel';
+      ctx.fillStyle = isSlag ? '#3d1c14' : '#1e293b';
+      drawRoundedRect(en.x + 3, en.y + 4, en.w - 6, en.h - 6, 6); ctx.fill();
+      ctx.fillStyle = (en.timer % 150) > 110 ? '#ff4d6d' : (isSlag ? '#ff9e00' : '#00f0ff');
+      ctx.fillRect(en.x + 8, en.y + 10, en.w - 16, 6);
+    }
+    ctx.restore();
+  }
+}
+
+function drawFallingHazards() {
+  for (const h of fallingHazards) {
+    if (!h.alive) continue;
+    const jitterX = h.state === 'SHAKING' ? (Math.random() - 0.5) * 5 : 0;
+    ctx.save();
+    ctx.translate(h.x + jitterX, h.y);
+    if (h.kind === 'ashRock') {
+      ctx.fillStyle = '#4a2518';
+      ctx.strokeStyle = '#ff6b00';
+      ctx.lineWidth = 2;
+      drawRoundedRect(0, 0, h.w, h.h, 6); ctx.fill(); ctx.stroke();
+    } else {
+      const grad = ctx.createLinearGradient(0, 0, 0, h.h);
+      grad.addColorStop(0, '#48cae4'); grad.addColorStop(1, '#caf0f8');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(h.w, 0); ctx.lineTo(h.w / 2, h.h); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function draw() {
+  if (screenState === 'TITLE') return drawTitleScreen();
+  if (screenState === 'WORLD_SELECT') return drawWorldSelectScreen();
+  if (screenState === 'STAGE_CARD') return drawStageCardScreen();
+
+  const isVulkar = STAGES[currentStageIdx].world === 2;
   const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  skyGrad.addColorStop(0, '#071124');
-  skyGrad.addColorStop(0.6, '#102847');
-  skyGrad.addColorStop(1, '#1b436b');
+  if (isVulkar) {
+    skyGrad.addColorStop(0, '#16080a');
+    skyGrad.addColorStop(0.55, '#3b1214');
+    skyGrad.addColorStop(1, '#6e1d14');
+  } else {
+    skyGrad.addColorStop(0, '#071124');
+    skyGrad.addColorStop(0.6, '#102847');
+    skyGrad.addColorStop(1, '#1b436b');
+  }
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = 'rgba(0, 255, 195, 0.07)';
-  ctx.beginPath();
-  ctx.ellipse(480, 120, 420, 55, -0.06, 0, Math.PI * 2);
-  ctx.fill();
+  const quakeOffset = (boss && boss.alive && boss.type === 'golgora' && boss.phase === 2 && shockwaves.length > 0)
+    ? (Math.random() - 0.5) * 4
+    : 0;
 
   ctx.save();
-  ctx.translate(-cameraX, 0);
+  ctx.translate(-cameraX + quakeOffset, quakeOffset * 0.5);
 
   for (const s of stars) {
-    ctx.fillStyle = `rgba(220, 245, 255, ${s.alpha})`;
+    ctx.fillStyle = isVulkar ? `rgba(255, 160, 90, ${s.alpha * 0.65})` : `rgba(220, 245, 255, ${s.alpha})`;
     ctx.fillRect(s.x + cameraX * 0.3, s.y, s.size, s.size);
   }
 
@@ -1455,29 +1591,34 @@ function draw() {
       ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
       continue;
     }
-    if (plat.type === 'snow') {
-      ctx.fillStyle = '#233b5d';
-      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-      ctx.fillStyle = '#e8f6ff';
-      ctx.fillRect(plat.x, plat.y, plat.w, 10);
+    if (plat.type === 'basalt') {
+      ctx.fillStyle = '#26181a'; ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.fillStyle = '#ff6b00'; ctx.fillRect(plat.x, plat.y, plat.w, 7);
+    } else if (plat.type === 'obsidian') {
+      ctx.fillStyle = '#3b1838'; ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.strokeStyle = '#ff9e00'; ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
+    } else if (plat.type === 'sinking') {
+      const shake = plat.state === 'SHAKING' ? (Math.random() - 0.5) * 4 : 0;
+      ctx.fillStyle = plat.state === 'SINKING' ? '#7a2e16' : '#522c20';
+      ctx.fillRect(plat.x + shake, plat.y, plat.w, plat.h);
+      ctx.fillStyle = '#ffbe0b';
+      ctx.fillRect(plat.x + shake, plat.y, plat.w, 5);
+    } else if (plat.type === 'snow') {
+      ctx.fillStyle = '#233b5d'; ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.fillStyle = '#e8f6ff'; ctx.fillRect(plat.x, plat.y, plat.w, 10);
     } else if (plat.type === 'ice') {
-      ctx.fillStyle = '#3898c7';
-      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-      ctx.fillStyle = '#9beeff';
-      ctx.fillRect(plat.x, plat.y, plat.w, 8);
-    } else if (plat.type === 'crystal') {
-      ctx.fillStyle = '#4cc9f0';
-      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-      ctx.strokeStyle = '#caf0f8';
-      ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.fillStyle = '#3898c7'; ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.fillStyle = '#9beeff'; ctx.fillRect(plat.x, plat.y, plat.w, 8);
+    } else {
+      ctx.fillStyle = '#4cc9f0'; ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.strokeStyle = '#caf0f8'; ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
     }
   }
 
   for (const sw of switches) {
     ctx.fillStyle = sw.activated ? '#ffd166' : '#ff595e';
     ctx.fillRect(sw.x, sw.y, sw.w, sw.h);
-    ctx.strokeStyle = '#ffffff';
-    ctx.strokeRect(sw.x, sw.y, sw.w, sw.h);
+    ctx.strokeStyle = '#ffffff'; ctx.strokeRect(sw.x, sw.y, sw.w, sw.h);
   }
 
   if (portal) {
@@ -1487,27 +1628,33 @@ function draw() {
     ctx.fillStyle = unlocked ? 'rgba(0, 245, 212, 0.25)' : 'rgba(100, 116, 139, 0.15)';
     ctx.lineWidth = 3;
     drawRoundedRect(portal.x, portal.y, portal.w, portal.h, 12);
-    ctx.fill();
-    ctx.stroke();
+    ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
   drawCollectibles();
-  drawStalactites();
+  drawFallingHazards();
   drawEnemies();
-  drawBossAurelia();
+  drawBoss();
+  drawShockwaves();
 
-  for (const ic of icicles) {
-    ctx.fillStyle = '#caf0f8';
+  for (const pr of projectiles) {
+    ctx.fillStyle = pr.kind === 'magma' ? '#ff6b00' : '#caf0f8';
     ctx.beginPath();
-    ctx.moveTo(ic.x, ic.y + ic.h / 2);
-    ctx.lineTo(ic.x + ic.w, ic.y);
-    ctx.lineTo(ic.x + ic.w, ic.y + ic.h);
-    ctx.closePath();
+    ctx.arc(pr.x + pr.w / 2, pr.y + pr.h / 2, pr.w / 2, 0, Math.PI * 2);
     ctx.fill();
   }
 
   drawPlayerA17();
+
+  if (lava) {
+    const lGrad = ctx.createLinearGradient(0, lava.currentY, 0, LEVEL_HEIGHT);
+    lGrad.addColorStop(0, '#ffbe0b');
+    lGrad.addColorStop(0.35, '#ff5400');
+    lGrad.addColorStop(1, '#6a040f');
+    ctx.fillStyle = lGrad;
+    ctx.fillRect(cameraX, lava.currentY, canvas.width, LEVEL_HEIGHT - lava.currentY + 20);
+  }
 
   for (const p of particles) {
     ctx.fillStyle = p.color;
@@ -1520,229 +1667,163 @@ function draw() {
 
 function drawTitleScreen() {
   const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  grad.addColorStop(0, '#050914');
-  grad.addColorStop(0.55, '#0d2240');
-  grad.addColorStop(1, '#16355c');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.strokeStyle = 'rgba(0, 240, 255, 0.22)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(canvas.width / 2, 195, 115, 0, Math.PI * 2);
-  ctx.stroke();
+  grad.addColorStop(0, '#050914'); grad.addColorStop(0.55, '#0d2240'); grad.addColorStop(1, '#16355c');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#00f0ff';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('PLATAFORMAS DE ACCIÓN 2D  •  LÚMEN ACTIVA A A-17', canvas.width / 2, 110);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 44px sans-serif';
+  ctx.fillStyle = '#00f0ff'; ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('PLATAFORMAS DE ACCIÓN 2D  •  MUNDOS 1 Y 2 ACTIVOS', canvas.width / 2, 110);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 44px sans-serif';
   ctx.fillText('HOPE: CAMINO A ANDRÓMEDA', canvas.width / 2, 175);
+  ctx.fillStyle = '#bae6fd'; ctx.font = '15px sans-serif';
+  ctx.fillText('Recupera las piezas del cañón HOPE en Planeta Crion y Planeta Vulkar.', canvas.width / 2, 225);
 
-  ctx.fillStyle = '#bae6fd';
-  ctx.font = '15px sans-serif';
-  ctx.fillText('El Vacío Eterno amenaza Andrómeda. Recupera las 5 piezas del cañón HOPE.', canvas.width / 2, 225);
-
-  ctx.fillStyle = 'rgba(0, 240, 255, 0.14)';
-  ctx.strokeStyle = '#00f0ff';
-  ctx.lineWidth = 2;
-  drawRoundedRect(canvas.width / 2 - 190, 275, 380, 48, 8);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 17px sans-serif';
+  ctx.fillStyle = 'rgba(0, 240, 255, 0.14)'; ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 2;
+  drawRoundedRect(canvas.width / 2 - 190, 275, 380, 48, 8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 17px sans-serif';
   ctx.fillText('PRESIONA [ ENTER ] PARA INICIAR', canvas.width / 2, 305);
 
-  ctx.fillStyle = '#ffd166';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('Presiona [ M ] para abrir el Selector de Mundos', canvas.width / 2, 355);
-
-  ctx.fillStyle = '#7dd3fc';
-  ctx.font = '13px sans-serif';
-  ctx.fillText(`Piezas recuperadas: ${progress.pieces.length} / 5   |   Alas de luz: ${progress.hasDoubleJump ? 'ACTIVAS' : 'POR DESBLOQUEAR'}`, canvas.width / 2, 420);
+  ctx.fillStyle = '#ffd166'; ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('Presiona [ M ] para abrir el Selector de Mundos (Crion / Vulkar)', canvas.width / 2, 355);
+  ctx.fillStyle = '#7dd3fc'; ctx.font = '13px sans-serif';
+  ctx.fillText(`Piezas: ${progress.pieces.length} / 5   |   Alas: ${progress.hasDoubleJump ? 'OK' : 'NO'}   |   Dash Ígneo: ${progress.hasFireDash ? 'OK' : 'NO'}`, canvas.width / 2, 420);
   ctx.textAlign = 'left';
 }
 
 function drawWorldSelectScreen() {
-  ctx.fillStyle = '#071124';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
+  ctx.fillStyle = '#071124'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#00f0ff';
-  ctx.font = 'bold 28px sans-serif';
-  ctx.fillText('SELECTOR DE MUNDOS — ANDRÓMEDA', canvas.width / 2, 72);
+  ctx.fillStyle = '#00f0ff'; ctx.font = 'bold 28px sans-serif';
+  ctx.fillText('SELECTOR DE MUNDOS — ANDRÓMEDA', canvas.width / 2, 68);
+  ctx.fillStyle = '#94a3b8'; ctx.font = '13px sans-serif';
+  ctx.fillText('[ ◀ / ▶ ] Elegir mundo   |   [ ENTER ] Entrar   |   [ 1-4 ] Crion   |   [ 5-8 ] Vulkar', canvas.width / 2, 98);
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '13px sans-serif';
-  ctx.fillText('Usa [ ◀ / ▶ ] para elegir mundo, [ ENTER ] para entrar o [ 1 - 4 ] para ir directo al sector de Crion', canvas.width / 2, 102);
-
-  const cardW = 166;
-  const gap = 16;
+  const cardW = 166, gap = 16;
   const totalW = WORLDS_INFO.length * cardW + (WORLDS_INFO.length - 1) * gap;
   const startX = (canvas.width - totalW) / 2;
 
   WORLDS_INFO.forEach((w, idx) => {
-    const x = startX + idx * (cardW + gap);
-    const y = 145;
-    const h = 215;
+    const x = startX + idx * (cardW + gap), y = 142, h = 215;
     const isSel = idx === selectedWorldIdx;
-
     ctx.fillStyle = w.unlocked ? '#102847' : '#0b1629';
     ctx.strokeStyle = isSel ? '#ffd166' : (w.unlocked ? '#00f0ff' : '#1e293b');
     ctx.lineWidth = isSel ? 3 : 1.5;
-    drawRoundedRect(x, y, cardW, h, 8);
-    ctx.fill();
-    ctx.stroke();
+    drawRoundedRect(x, y, cardW, h, 8); ctx.fill(); ctx.stroke();
 
-    ctx.fillStyle = isSel ? '#ffd166' : '#00f0ff';
-    ctx.font = 'bold 16px sans-serif';
+    ctx.fillStyle = isSel ? '#ffd166' : '#00f0ff'; ctx.font = 'bold 16px sans-serif';
     ctx.fillText(`MUNDO ${w.num}`, x + cardW / 2, y + 36);
-
-    ctx.fillStyle = w.unlocked ? '#ffffff' : '#64748b';
-    ctx.font = 'bold 14px sans-serif';
+    ctx.fillStyle = w.unlocked ? '#ffffff' : '#64748b'; ctx.font = 'bold 14px sans-serif';
     ctx.fillText(w.name, x + cardW / 2, y + 72);
-
-    ctx.fillStyle = w.unlocked ? '#00f5d4' : '#ff595e';
-    ctx.font = 'bold 12px sans-serif';
+    ctx.fillStyle = w.unlocked ? '#00f5d4' : '#ff595e'; ctx.font = 'bold 12px sans-serif';
     ctx.fillText(w.status, x + cardW / 2, y + 115);
-
     if (w.unlocked) {
-      ctx.fillStyle = '#bae6fd';
-      ctx.font = '12px sans-serif';
-      ctx.fillText('Niveles 1-1 a 1-4', x + cardW / 2, y + 155);
+      ctx.fillStyle = '#bae6fd'; ctx.font = '12px sans-serif';
+      ctx.fillText(w.stagesLabel, x + cardW / 2, y + 155);
       ctx.fillStyle = '#ffd166';
-      ctx.fillText('Subjefe: Aurelia', x + cardW / 2, y + 178);
+      ctx.fillText(w.bossLabel, x + cardW / 2, y + 178);
     }
   });
 
-  ctx.fillStyle = '#e2e8f0';
-  ctx.font = '14px sans-serif';
-  ctx.fillText('Atajos rápidos en Crion:  [ 1 ] Nivel 1-1    [ 2 ] Nivel 1-2    [ 3 ] Nivel 1-3    [ 4 ] Aurelia (1-4)', canvas.width / 2, 425);
-
-  ctx.fillStyle = '#7dd3fc';
-  ctx.font = '13px sans-serif';
+  ctx.fillStyle = '#e2e8f0'; ctx.font = '13.5px sans-serif';
+  ctx.fillText('Crion: [1] 1-1  [2] 1-2  [3] 1-3  [4] Aurelia     |     Vulkar: [5] 2-1  [6] 2-2  [7] 2-3  [8] Gólgora', canvas.width / 2, 425);
+  ctx.fillStyle = '#7dd3fc'; ctx.font = '13px sans-serif';
   ctx.fillText('Presiona [ M ] o [ ESC ] para volver al inicio', canvas.width / 2, 468);
   ctx.textAlign = 'left';
 }
 
 function drawStageCardScreen() {
   const st = STAGES[currentStageIdx];
-  ctx.fillStyle = '#071124';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.strokeStyle = '#00f0ff';
-  ctx.lineWidth = 2;
+  ctx.fillStyle = '#071124'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = st.world === 2 ? '#ff6b00' : '#00f0ff'; ctx.lineWidth = 2;
   ctx.strokeRect(140, 140, canvas.width - 280, 260);
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#00f0ff';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('PLANETA CRION  •  LÚMEN', canvas.width / 2, 190);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 28px sans-serif';
+  ctx.fillStyle = st.world === 2 ? '#ff9e00' : '#00f0ff'; ctx.font = 'bold 14px sans-serif';
+  ctx.fillText(st.worldLabel, canvas.width / 2, 190);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px sans-serif';
   ctx.fillText(st.name, canvas.width / 2, 240);
-
-  ctx.fillStyle = '#ffd166';
-  ctx.font = '16px sans-serif';
+  ctx.fillStyle = '#ffd166'; ctx.font = '16px sans-serif';
   ctx.fillText(st.cardObjective, canvas.width / 2, 290);
-
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '13px sans-serif';
+  ctx.fillStyle = '#94a3b8'; ctx.font = '13px sans-serif';
   ctx.fillText('Presiona [ ENTER ] o [ ESPACIO ] para entrar ahora', canvas.width / 2, 355);
   ctx.textAlign = 'left';
 }
 
 function drawHUD() {
   const st = STAGES[currentStageIdx];
-
   ctx.fillStyle = 'rgba(7, 15, 30, 0.78)';
-  ctx.fillRect(14, 14, 290, 96);
-  ctx.strokeStyle = '#1e3a5f';
-  ctx.strokeRect(14, 14, 290, 96);
+  ctx.fillRect(14, 14, 305, 114);
+  ctx.strokeStyle = '#1e3a5f'; ctx.strokeRect(14, 14, 305, 114);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 13.5px sans-serif';
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px sans-serif';
   ctx.fillText(`A-17  |  ${st.name}`, 26, 34);
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '12px sans-serif';
+  ctx.fillStyle = '#94a3b8'; ctx.font = '12px sans-serif';
   ctx.fillText('ENERGÍA:', 26, 55);
   for (let i = 0; i < player.maxHp; i++) {
     ctx.fillStyle = i < player.hp ? '#00f0ff' : '#1e293b';
     ctx.fillRect(88 + i * 24, 44, 18, 12);
   }
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillText('ORBE:', 26, 76);
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(88, 66, 150, 10);
+  ctx.fillStyle = '#94a3b8'; ctx.fillText('ORBE:', 26, 76);
+  ctx.fillStyle = '#1e293b'; ctx.fillRect(88, 66, 150, 10);
   ctx.fillStyle = player.orbOverheated ? '#ff4d6d' : '#00f0ff';
   ctx.fillRect(88, 66, (player.orbEnergy / player.maxOrbEnergy) * 150, 10);
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillText('ALAS:', 26, 97);
-  if (progress.hasDoubleJump) {
-    ctx.fillStyle = player.doubleJumpReady ? '#00f5d4' : '#475569';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText(player.doubleJumpReady ? 'SALTO DOBLE LISTO' : 'EN RECARGA (ATERRIZA)', 88, 97);
-  } else {
-    ctx.fillStyle = '#475569';
-    ctx.font = '12px sans-serif';
-    ctx.fillText('BLOQUEADO (Vence a Aurelia)', 88, 97);
-  }
+  ctx.fillStyle = '#94a3b8'; ctx.fillText('ALAS:', 26, 97);
+  ctx.fillStyle = progress.hasDoubleJump ? (player.doubleJumpReady ? '#00f5d4' : '#475569') : '#475569';
+  ctx.fillText(progress.hasDoubleJump ? (player.doubleJumpReady ? 'SALTO DOBLE LISTO' : 'EN RECARGA') : 'BLOQUEADO', 88, 97);
+
+  ctx.fillStyle = '#94a3b8'; ctx.fillText('DASH [F]:', 26, 117);
+  ctx.fillStyle = progress.hasFireDash ? (player.dashCooldown === 0 ? '#ff9e00' : '#475569') : '#475569';
+  ctx.fillText(progress.hasFireDash ? (player.dashCooldown === 0 ? 'LISTO' : 'RECARGANDO') : 'BLOQUEADO', 96, 117);
 
   if (switches.length > 0) {
     const activeCount = switches.filter(s => s.activated).length;
     ctx.fillStyle = 'rgba(7, 15, 30, 0.78)';
-    ctx.fillRect(318, 14, 220, 34);
+    ctx.fillRect(334, 14, 220, 34);
     ctx.strokeStyle = activeCount === switches.length ? '#00f5d4' : '#ffd166';
-    ctx.strokeRect(318, 14, 220, 34);
+    ctx.strokeRect(334, 14, 220, 34);
     ctx.fillStyle = activeCount === switches.length ? '#00f5d4' : '#ffd166';
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(`INTERRUPTORES: ${activeCount} / ${switches.length}`, 332, 36);
+    ctx.fillText(`INTERRUPTORES: ${activeCount} / ${switches.length}`, 348, 36);
   }
 
   const totalStars = collectibles.filter(c => c.type === 'star').length;
   const gotStars = collectibles.filter(c => c.type === 'star' && c.collected).length;
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 14px sans-serif';
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 14px sans-serif';
   ctx.fillText(`PUNTOS: ${player.score}`, canvas.width - 168, 34);
-  ctx.fillStyle = '#ffd166';
-  ctx.font = '12px sans-serif';
+  ctx.fillStyle = '#ffd166'; ctx.font = '12px sans-serif';
   ctx.fillText(`ESTRELLAS: ${gotStars} / ${totalStars}`, canvas.width - 168, 53);
   ctx.fillText(`PIEZAS HOPE: ${progress.pieces.length} / 5`, canvas.width - 168, 71);
   ctx.fillStyle = soundEnabled ? '#00f5d4' : '#64748b';
   ctx.fillText(`AUDIO [S]: ${soundEnabled ? 'ON' : 'OFF'}`, canvas.width - 168, 89);
 
   if (boss && boss.active && boss.alive) {
-    const bw = 360;
-    const bx = (canvas.width - bw) / 2;
+    const bw = 360, bx = (canvas.width - bw) / 2;
     ctx.fillStyle = 'rgba(7, 15, 30, 0.85)';
     ctx.fillRect(bx - 10, 14, bw + 20, 44);
-    ctx.fillStyle = '#e0fbfc';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('SUBJEFE: AURELIA, REINA DEL FRÍO (Pisa su núcleo superior)', bx, 31);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(bx, 38, bw, 12);
-    ctx.fillStyle = boss.phase === 2 ? '#b5179e' : '#3a86ff';
+    ctx.fillStyle = '#e0fbfc'; ctx.font = 'bold 13px sans-serif';
+    const bossTitle = boss.type === 'golgora'
+      ? (boss.phase === 2 ? 'GÓLGORA (FASE 2: SALTOS SÍSMICOS)' : 'SUBJEFE: GÓLGORA, TITÁN DE ESCORIA')
+      : 'SUBJEFE: AURELIA, REINA DEL FRÍO';
+    ctx.fillText(bossTitle, bx, 31);
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(bx, 38, bw, 12);
+    ctx.fillStyle = boss.type === 'golgora' ? (boss.phase === 2 ? '#ff0055' : '#ff6b00') : (boss.phase === 2 ? '#b5179e' : '#3a86ff');
     ctx.fillRect(bx, 38, (boss.hp / boss.maxHp) * bw, 12);
   }
 
   if (messageTimer > 0 && screenState === 'PLAYING') {
     const text = customHint || st.hint;
     ctx.fillStyle = 'rgba(7, 15, 30, 0.82)';
-    ctx.fillRect(170, 122, 620, 36);
-    ctx.strokeStyle = '#00f0ff';
-    ctx.strokeRect(170, 122, 620, 36);
-    ctx.fillStyle = '#00f0ff';
+    ctx.fillRect(170, 134, 620, 36);
+    ctx.strokeStyle = st.world === 2 ? '#ff9e00' : '#00f0ff';
+    ctx.strokeRect(170, 134, 620, 36);
+    ctx.fillStyle = st.world === 2 ? '#ffbe0b' : '#00f0ff';
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(text, canvas.width / 2, 145);
+    ctx.fillText(text, canvas.width / 2, 157);
     ctx.textAlign = 'left';
   }
 
@@ -1752,21 +1833,17 @@ function drawHUD() {
     ctx.textAlign = 'center';
 
     if (screenState === 'VICTORY') {
-      ctx.fillStyle = '#ffd166';
-      ctx.font = 'bold 32px sans-serif';
-      ctx.fillText('¡PIEZA 1 OBTENIDA: CRISTAL SOLAR DEL ALBA!', canvas.width / 2, 205);
-      ctx.fillStyle = '#00f5d4';
-      ctx.font = 'bold 19px sans-serif';
-      ctx.fillText('Power-up desbloqueado: SALTO DOBLE (Alas de luz)', canvas.width / 2, 248);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '16px sans-serif';
-      ctx.fillText('Presiona [ C ] para probar las Alas de luz o [ M ] para Selector de Mundos', canvas.width / 2, 302);
+      const isVulkarBoss = boss && boss.type === 'golgora';
+      ctx.fillStyle = '#ffd166'; ctx.font = 'bold 32px sans-serif';
+      ctx.fillText(isVulkarBoss ? '¡PIEZA 2 OBTENIDA: NÚCLEO DE VULKAR!' : '¡PIEZA 1 OBTENIDA: CRISTAL SOLAR DEL ALBA!', canvas.width / 2, 205);
+      ctx.fillStyle = '#00f5d4'; ctx.font = 'bold 19px sans-serif';
+      ctx.fillText(isVulkarBoss ? 'Power-up desbloqueado: DASH ÍGNEO [F]' : 'Power-up desbloqueado: SALTO DOBLE (Alas de luz)', canvas.width / 2, 248);
+      ctx.fillStyle = '#ffffff'; ctx.font = '16px sans-serif';
+      ctx.fillText('Presiona [ C ] para continuar o [ M ] para Selector de Mundos', canvas.width / 2, 302);
     } else {
-      ctx.fillStyle = '#ff4d6d';
-      ctx.font = 'bold 36px sans-serif';
+      ctx.fillStyle = '#ff4d6d'; ctx.font = 'bold 36px sans-serif';
       ctx.fillText('UNIDAD A-17 DESACTIVADA', canvas.width / 2, 230);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '16px sans-serif';
+      ctx.fillStyle = '#ffffff'; ctx.font = '16px sans-serif';
       ctx.fillText('Presiona [ R ] para reintentar o [ M ] para Selector de Mundos', canvas.width / 2, 290);
     }
     ctx.textAlign = 'left';
