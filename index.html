@@ -55,12 +55,13 @@
 
   <div class="controls-bar">
     <span><span class="key">A / D</span> o <span class="key">◀ / ▶</span> Moverse</span>
-    <span><span class="key">W</span> / <span class="key">▲</span> / <span class="key">Espacio</span> Saltar (x2 Alas)</span>
+    <span><span class="key">W / S</span> o <span class="key">▲ / ▼</span> Subir Lianas</span>
+    <span><span class="key">Espacio</span> Saltar (x2 Alas)</span>
     <span><span class="key">Shift</span> / <span class="key">K</span> Modo Orbe</span>
     <span><span class="key">F</span> Dash Ígneo</span>
     <span><span class="key">M</span> Mundos</span>
     <span><span class="key">S</span> Audio</span>
-    <span><span class="key">T</span> Probar Alas</span>
+    <span><span class="key">T</span> Probar Poderes</span>
     <span><span class="key">R</span> Reintentar</span>
   </div>
 
@@ -143,6 +144,7 @@ const SFX = {
   },
   icicle() { playTone(760, 290, 0.11, 'sine', 0.05); },
   magmaShot() { playTone(260, 110, 0.16, 'sawtooth', 0.08); },
+  thornShot() { playTone(460, 190, 0.12, 'triangle', 0.09); },
   quake() {
     playTone(130, 42, 0.34, 'sawtooth', 0.14);
     playTone(95, 38, 0.38, 'triangle', 0.12, 0.03);
@@ -179,17 +181,20 @@ function drawRoundedRect(x, y, w, h, r) {
 const progress = {
   pieces: [],
   hasDoubleJump: false,
-  hasFireDash: false
+  hasFireDash: false,
+  hasSporeShield: false
 };
 
 try {
   progress.pieces = JSON.parse(localStorage.getItem('hope_pieces') || '[]');
   progress.hasDoubleJump = localStorage.getItem('hope_double_jump') === 'true';
   progress.hasFireDash = localStorage.getItem('hope_fire_dash') === 'true';
+  progress.hasSporeShield = localStorage.getItem('hope_spore_shield') === 'true';
 } catch (err) {
   progress.pieces = [];
   progress.hasDoubleJump = false;
   progress.hasFireDash = false;
+  progress.hasSporeShield = false;
 }
 
 function saveProgress() {
@@ -197,15 +202,16 @@ function saveProgress() {
     localStorage.setItem('hope_pieces', JSON.stringify(progress.pieces));
     localStorage.setItem('hope_double_jump', String(progress.hasDoubleJump));
     localStorage.setItem('hope_fire_dash', String(progress.hasFireDash));
+    localStorage.setItem('hope_spore_shield', String(progress.hasSporeShield));
   } catch (err) {}
 }
 
 const WORLDS_INFO = [
   { num: 1, name: 'Helada (Crion)', status: 'JUGABLE', unlocked: true, startStage: 0, stagesLabel: 'Niveles 1-1 a 1-4', bossLabel: 'Subjefe: Aurelia' },
   { num: 2, name: 'Volcánico (Vulkar)', status: 'JUGABLE', unlocked: true, startStage: 4, stagesLabel: 'Niveles 2-1 a 2-4', bossLabel: 'Subjefe: Gólgora' },
-  { num: 3, name: 'Selva (Silvana)', status: 'PRÓXIMO', unlocked: false, startStage: 4, stagesLabel: 'Próximamente', bossLabel: '' },
-  { num: 4, name: 'Desierto (Arenis)', status: 'PRÓXIMO', unlocked: false, startStage: 4, stagesLabel: 'Próximamente', bossLabel: '' },
-  { num: 5, name: 'Fortaleza (Umbral)', status: 'PRÓXIMO', unlocked: false, startStage: 4, stagesLabel: 'Próximamente', bossLabel: '' }
+  { num: 3, name: 'Selva (Silvana)', status: 'JUGABLE', unlocked: true, startStage: 8, stagesLabel: 'Niveles 3-1 a 3-4', bossLabel: 'Subjefe: Vexis' },
+  { num: 4, name: 'Desierto (Arenis)', status: 'PRÓXIMO', unlocked: false, startStage: 8, stagesLabel: 'Próximamente', bossLabel: '' },
+  { num: 5, name: 'Fortaleza (Umbral)', status: 'PRÓXIMO', unlocked: false, startStage: 8, stagesLabel: 'Próximamente', bossLabel: '' }
 ];
 
 const STAGES = [
@@ -221,6 +227,7 @@ const STAGES = [
     spawn: { x: 80, y: 360 },
     portal: { x: 2460, y: 380, w: 46, h: 80 },
     lava: null,
+    vines: [],
     platforms: [
       { x: 0, y: 460, w: 620, h: 80, type: 'snow' },
       { x: 240, y: 360, w: 120, h: 20, type: 'crystal' },
@@ -269,6 +276,7 @@ const STAGES = [
     spawn: { x: 80, y: 360 },
     portal: { x: 2810, y: 340, w: 46, h: 80 },
     lava: null,
+    vines: [],
     platforms: [
       { x: 0, y: 460, w: 420, h: 80, type: 'snow' },
       { x: 510, y: 410, w: 130, h: 20, type: 'crystal' },
@@ -316,6 +324,7 @@ const STAGES = [
     spawn: { x: 80, y: 360 },
     portal: { x: 2250, y: 380, w: 46, h: 80 },
     lava: null,
+    vines: [],
     platforms: [
       { x: 0, y: 460, w: 650, h: 80, type: 'snow' },
       { x: 260, y: 330, w: 180, h: 20, type: 'crystal' },
@@ -362,6 +371,7 @@ const STAGES = [
     spawn: { x: 90, y: 360 },
     portal: null,
     lava: null,
+    vines: [],
     platforms: [
       { x: 0, y: 460, w: 960, h: 80, type: 'snow' },
       { x: 120, y: 330, w: 150, h: 18, type: 'crystal' },
@@ -391,6 +401,7 @@ const STAGES = [
     spawn: { x: 80, y: 340 },
     portal: { x: 2560, y: 320, w: 46, h: 80 },
     lava: { baseY: 504, amp: 16, speed: 0.032, currentY: 504 },
+    vines: [],
     platforms: [
       { x: 0, y: 440, w: 420, h: 110, type: 'basalt' },
       { x: 490, y: 410, w: 145, h: 20, type: 'sinking', baseY: 410, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
@@ -432,6 +443,7 @@ const STAGES = [
     spawn: { x: 80, y: 340 },
     portal: { x: 2810, y: 320, w: 46, h: 80 },
     lava: { baseY: 498, amp: 22, speed: 0.04, currentY: 498 },
+    vines: [],
     platforms: [
       { x: 0, y: 440, w: 360, h: 110, type: 'basalt' },
       { x: 450, y: 400, w: 135, h: 20, type: 'sinking', baseY: 400, sinkOffset: 0, sinkTimer: 0, state: 'IDLE' },
@@ -475,6 +487,7 @@ const STAGES = [
     spawn: { x: 80, y: 340 },
     portal: { x: 2350, y: 340, w: 46, h: 80 },
     lava: { baseY: 502, amp: 18, speed: 0.036, currentY: 502 },
+    vines: [],
     platforms: [
       { x: 0, y: 440, w: 620, h: 110, type: 'basalt' },
       { x: 320, y: 310, w: 150, h: 20, type: 'obsidian' },
@@ -518,6 +531,7 @@ const STAGES = [
     spawn: { x: 90, y: 360 },
     portal: null,
     lava: { baseY: 508, amp: 10, speed: 0.045, currentY: 508 },
+    vines: [],
     platforms: [
       { x: 0, y: 460, w: 960, h: 80, type: 'basalt' },
       { x: 130, y: 325, w: 150, h: 18, type: 'obsidian' },
@@ -533,6 +547,175 @@ const STAGES = [
     fallingHazards: [],
     switches: [],
     bossType: 'golgora'
+  },
+
+  // --- MUNDO 3: PLANETA SILVANA (SELVA) ---
+  {
+    id: '3-1',
+    world: 3,
+    worldLabel: 'PLANETA SILVANA  •  LÚMEN',
+    name: 'MUNDO 3-1: DOSSEL DE LIANAS',
+    cardObjective: 'Sube por las enredaderas y usa las plataformas móviles.',
+    hint: 'LÚMEN: Mantén [ W / ▲ ] sobre una liana verde para trepar; salta para cambiar de rama.',
+    width: 2650,
+    spawn: { x: 80, y: 360 },
+    portal: { x: 2510, y: 320, w: 46, h: 80 },
+    lava: null,
+    vines: [
+      { x: 470, y: 180, w: 20, h: 260 },
+      { x: 1120, y: 160, w: 20, h: 280 },
+      { x: 1840, y: 150, w: 20, h: 290 }
+    ],
+    platforms: [
+      { x: 0, y: 460, w: 560, h: 80, type: 'moss' },
+      { x: 340, y: 320, w: 150, h: 20, type: 'wood' },
+      { x: 560, y: 240, w: 140, h: 20, type: 'moving', axis: 'x', originX: 560, originY: 240, range: 170, speed: 2.2, dir: 1, dx: 0, dy: 0 },
+      { x: 960, y: 460, w: 580, h: 80, type: 'moss' },
+      { x: 1090, y: 220, w: 150, h: 20, type: 'wood' },
+      { x: 1360, y: 340, w: 140, h: 20, type: 'moving', axis: 'y', originX: 1360, originY: 340, range: 110, speed: 1.8, dir: -1, dx: 0, dy: 0 },
+      { x: 1600, y: 450, w: 460, h: 90, type: 'moss' },
+      { x: 1810, y: 190, w: 160, h: 20, type: 'wood' },
+      { x: 2140, y: 400, w: 510, h: 140, type: 'moss' }
+    ],
+    collectibles: [
+      { type: 'star', x: 405, y: 280, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 640, y: 195, w: 22, h: 22, value: 50, collected: false },
+      { type: 'life', x: 1165, y: 182, w: 24, h: 24, collected: false },
+      { type: 'star', x: 1890, y: 150, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 2300, y: 360, w: 22, h: 22, value: 50, collected: false }
+    ],
+    enemies: [
+      { type: 'beetleRoller', x: 1020, y: 428, w: 32, h: 32, vx: 2.3, vy: 0, minX: 980, maxX: 1480, alive: true, timer: 0, floorY: 428 },
+      { type: 'mossHopper', x: 1690, y: 420, w: 30, h: 30, vx: 2.0, vy: 0, minX: 1620, maxX: 2020, alive: true, timer: 10, floorY: 420 },
+      { type: 'hornetDrone', x: 2260, y: 364, w: 34, h: 36, vx: -2.6, vy: 0, minX: 2160, maxX: 2460, alive: true, timer: 25, floorY: 364 }
+    ],
+    fallingHazards: [
+      { kind: 'sporePod', x: 1060, y: 40, w: 24, h: 28, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 240, originY: 40, alive: true },
+      { kind: 'sporePod', x: 1740, y: 40, w: 24, h: 28, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 240, originY: 40, alive: true }
+    ],
+    switches: [],
+    bossType: null
+  },
+  {
+    id: '3-2',
+    world: 3,
+    worldLabel: 'PLANETA SILVANA  •  LÚMEN',
+    name: 'MUNDO 3-2: PUENTES COLGANTES',
+    cardObjective: 'Combina plataformas móviles y lianas para cruzar el abismo.',
+    hint: 'LÚMEN: Salta en el punto más alto de cada plataforma móvil para alcanzar las lianas.',
+    width: 2850,
+    spawn: { x: 80, y: 360 },
+    portal: { x: 2710, y: 320, w: 46, h: 80 },
+    lava: null,
+    vines: [
+      { x: 760, y: 150, w: 20, h: 290 },
+      { x: 1520, y: 130, w: 20, h: 310 },
+      { x: 2210, y: 160, w: 20, h: 280 }
+    ],
+    platforms: [
+      { x: 0, y: 460, w: 380, h: 80, type: 'moss' },
+      { x: 460, y: 380, w: 130, h: 20, type: 'moving', axis: 'x', originX: 460, originY: 380, range: 140, speed: 2.4, dir: 1, dx: 0, dy: 0 },
+      { x: 820, y: 240, w: 150, h: 20, type: 'wood' },
+      { x: 1030, y: 330, w: 130, h: 20, type: 'moving', axis: 'y', originX: 1030, originY: 330, range: 110, speed: 2.1, dir: 1, dx: 0, dy: 0 },
+      { x: 1240, y: 450, w: 560, h: 90, type: 'moss' },
+      { x: 1500, y: 190, w: 150, h: 20, type: 'wood' },
+      { x: 1870, y: 350, w: 135, h: 20, type: 'moving', axis: 'x', originX: 1870, originY: 350, range: 150, speed: 2.6, dir: -1, dx: 0, dy: 0 },
+      { x: 2320, y: 400, w: 530, h: 140, type: 'moss' }
+    ],
+    collectibles: [
+      { type: 'star', x: 525, y: 335, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 895, y: 200, w: 22, h: 22, value: 50, collected: false },
+      { type: 'life', x: 1575, y: 152, w: 24, h: 24, collected: false },
+      { type: 'star', x: 1935, y: 305, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 2480, y: 360, w: 22, h: 22, value: 50, collected: false }
+    ],
+    enemies: [
+      { type: 'beetleRoller', x: 1340, y: 418, w: 32, h: 32, vx: -2.8, vy: 0, minX: 1260, maxX: 1760, alive: true, timer: 0, floorY: 418 },
+      { type: 'mossHopper', x: 1520, y: 420, w: 30, h: 30, vx: 2.2, vy: 0, minX: 1260, maxX: 1760, alive: true, timer: 15, floorY: 420 },
+      { type: 'hornetDrone', x: 2460, y: 364, w: 34, h: 36, vx: -2.9, vy: 0, minX: 2340, maxX: 2680, alive: true, timer: 30, floorY: 364 }
+    ],
+    fallingHazards: [
+      { kind: 'sporePod', x: 1380, y: 40, w: 24, h: 28, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 230, originY: 40, alive: true },
+      { kind: 'sporePod', x: 2420, y: 40, w: 24, h: 28, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 230, originY: 40, alive: true }
+    ],
+    switches: [],
+    bossType: null
+  },
+  {
+    id: '3-3',
+    world: 3,
+    worldLabel: 'PLANETA SILVANA  •  LÚMEN',
+    name: 'MUNDO 3-3: SANTUARIO DE LAS RAÍCES',
+    cardObjective: 'Activa los 2 interruptores silvestres para abrir el portal a Vexis.',
+    hint: 'LÚMEN: Ambos interruptores están en lo alto de las lianas del santuario.',
+    width: 2450,
+    spawn: { x: 80, y: 360 },
+    portal: { x: 2300, y: 360, w: 46, h: 80 },
+    lava: null,
+    vines: [
+      { x: 480, y: 140, w: 20, h: 320 },
+      { x: 1180, y: 160, w: 20, h: 280 },
+      { x: 1960, y: 130, w: 20, h: 310 }
+    ],
+    platforms: [
+      { x: 0, y: 460, w: 660, h: 80, type: 'moss' },
+      { x: 420, y: 210, w: 150, h: 20, type: 'wood' },
+      { x: 740, y: 380, w: 140, h: 20, type: 'moving', axis: 'x', originX: 740, originY: 380, range: 160, speed: 2.3, dir: 1, dx: 0, dy: 0 },
+      { x: 1080, y: 440, w: 540, h: 100, type: 'moss' },
+      { x: 1120, y: 220, w: 160, h: 20, type: 'wood' },
+      { x: 1680, y: 340, w: 140, h: 20, type: 'moving', axis: 'y', originX: 1680, originY: 340, range: 100, speed: 1.9, dir: -1, dx: 0, dy: 0 },
+      { x: 1900, y: 440, w: 550, h: 100, type: 'moss' },
+      { x: 1900, y: 200, w: 160, h: 20, type: 'wood' }
+    ],
+    collectibles: [
+      { type: 'star', x: 520, y: 170, w: 22, h: 22, value: 50, collected: false },
+      { type: 'life', x: 1200, y: 182, w: 24, h: 24, collected: false },
+      { type: 'star', x: 1990, y: 160, w: 22, h: 22, value: 50, collected: false }
+    ],
+    enemies: [
+      { type: 'beetleRoller', x: 340, y: 428, w: 32, h: 32, vx: -2.5, vy: 0, minX: 180, maxX: 620, alive: true, timer: 0, floorY: 428 },
+      { type: 'mossHopper', x: 1220, y: 410, w: 30, h: 30, vx: 2.3, vy: 0, minX: 1100, maxX: 1580, alive: true, timer: 10, floorY: 410 },
+      { type: 'hornetDrone', x: 2080, y: 404, w: 34, h: 36, vx: -2.8, vy: 0, minX: 1920, maxX: 2260, alive: true, timer: 20, floorY: 404 }
+    ],
+    fallingHazards: [
+      { kind: 'sporePod', x: 1240, y: 40, w: 24, h: 28, vy: 0, state: 'IDLE', shakeTimer: 0, triggerRange: 145, respawnTimer: 230, originY: 40, alive: true }
+    ],
+    switches: [
+      { id: 1, x: 482, y: 184, w: 28, h: 26, activated: false },
+      { id: 2, x: 1966, y: 174, w: 28, h: 26, activated: false }
+    ],
+    bossType: null
+  },
+  {
+    id: '3-4',
+    world: 3,
+    worldLabel: 'PLANETA SILVANA  •  LÚMEN',
+    name: 'MUNDO 3-4: VEXIS, REINA DE LA MALEZA',
+    cardObjective: 'Usa las lianas y pisa el núcleo floral de Vexis.',
+    hint: 'LÚMEN: En Fase 2 Vexis acelera y lanza espinas dobles; usa las lianas para evadir.',
+    width: 960,
+    spawn: { x: 90, y: 360 },
+    portal: null,
+    lava: null,
+    vines: [
+      { x: 200, y: 160, w: 20, h: 280 },
+      { x: 740, y: 160, w: 20, h: 280 }
+    ],
+    platforms: [
+      { x: 0, y: 460, w: 960, h: 80, type: 'moss' },
+      { x: 120, y: 315, w: 150, h: 18, type: 'wood' },
+      { x: 690, y: 315, w: 150, h: 18, type: 'wood' },
+      { x: 0, y: 0, w: 16, h: 540, type: 'wall' },
+      { x: 944, y: 0, w: 16, h: 540, type: 'wall' }
+    ],
+    collectibles: [
+      { type: 'star', x: 195, y: 275, w: 22, h: 22, value: 50, collected: false },
+      { type: 'star', x: 765, y: 275, w: 22, h: 22, value: 50, collected: false }
+    ],
+    enemies: [],
+    fallingHazards: [],
+    switches: [],
+    bossType: 'vexis'
   }
 ];
 
@@ -543,7 +726,7 @@ let stageCardTimer = 0;
 let pendingScore = 0;
 let pendingOverrideHint = '';
 
-let player, platforms, lava, collectibles, enemies, fallingHazards, switches, portal, boss, projectiles, shockwaves, particles, stars, cameraX, messageTimer, customHint;
+let player, platforms, vines, lava, collectibles, enemies, fallingHazards, switches, portal, boss, projectiles, shockwaves, particles, stars, cameraX, messageTimer, customHint;
 let jumpLock = false;
 
 const keys = {};
@@ -553,7 +736,12 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
 
-  if (e.code === 'KeyS') {
+  if (e.code === 'KeyS' && screenState !== 'PLAYING') {
+    soundEnabled = !soundEnabled;
+    if (soundEnabled) SFX.menu();
+    return;
+  }
+  if (e.code === 'KeyS' && screenState === 'PLAYING' && !player.onVine) {
     soundEnabled = !soundEnabled;
     if (soundEnabled) SFX.menu();
     return;
@@ -594,6 +782,10 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'Digit6') { SFX.menu(); prepareStageCard(5, player ? player.score : 0, ''); }
     else if (e.code === 'Digit7') { SFX.menu(); prepareStageCard(6, player ? player.score : 0, ''); }
     else if (e.code === 'Digit8') { SFX.menu(); prepareStageCard(7, player ? player.score : 0, ''); }
+    else if (e.code === 'Digit9') { SFX.menu(); prepareStageCard(8, player ? player.score : 0, ''); }
+    else if (e.code === 'Digit0') { SFX.menu(); prepareStageCard(9, player ? player.score : 0, ''); }
+    else if (e.code === 'Minus') { SFX.menu(); prepareStageCard(10, player ? player.score : 0, ''); }
+    else if (e.code === 'Equal') { SFX.menu(); prepareStageCard(11, player ? player.score : 0, ''); }
     return;
   }
 
@@ -612,8 +804,10 @@ window.addEventListener('keydown', (e) => {
   }
 
   if ((e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') && !jumpLock) {
-    jumpLock = true;
-    handleJumpInput();
+    if (!player || !player.onVine) {
+      jumpLock = true;
+      handleJumpInput();
+    }
   }
 
   if (e.code === 'KeyF' && screenState === 'PLAYING') {
@@ -624,19 +818,22 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'KeyC' && screenState === 'VICTORY') {
     SFX.menu();
-    const nextIdx = STAGES[currentStageIdx].world === 1 ? 4 : 0;
+    const w = STAGES[currentStageIdx].world;
+    const nextIdx = w === 1 ? 4 : (w === 2 ? 8 : 0);
     prepareStageCard(nextIdx, player ? player.score : 0, 'LÚMEN: Poderes de A-17 listos para explorar.');
   }
 
   if (e.code === 'KeyT') {
-    progress.hasDoubleJump = !progress.hasDoubleJump;
-    progress.hasFireDash = progress.hasDoubleJump;
-    if (player) player.doubleJumpReady = progress.hasDoubleJump;
+    const activate = !(progress.hasDoubleJump && progress.hasFireDash && progress.hasSporeShield);
+    progress.hasDoubleJump = activate;
+    progress.hasFireDash = activate;
+    progress.hasSporeShield = activate;
+    if (player) player.doubleJumpReady = activate;
     saveProgress();
     SFX.menu();
     messageTimer = 140;
-    customHint = progress.hasDoubleJump
-      ? 'PRUEBA: Alas de luz + Dash Ígneo [F] ACTIVADOS.'
+    customHint = activate
+      ? 'PRUEBA: Alas + Dash Ígneo [F] + Escudo de Esporas ACTIVADOS.'
       : 'PRUEBA: Habilidades extra DESACTIVADAS.';
   }
 });
@@ -645,7 +842,7 @@ window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
   if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') {
     jumpLock = false;
-    if (player && player.vy < -4) {
+    if (player && !player.onVine && player.vy < -4) {
       player.vy *= 0.55;
     }
   }
@@ -698,6 +895,7 @@ function activateStage(idx, carryScore = 0, overrideHint = '') {
     doubleJumpForce: -12.0,
     grounded: false,
     onIce: false,
+    onVine: false,
     doubleJumpReady: progress.hasDoubleJump,
     wingsTimer: 0,
     dashTimer: 0,
@@ -705,8 +903,8 @@ function activateStage(idx, carryScore = 0, overrideHint = '') {
     runCycle: 0,
     facing: 1,
     isOrb: false,
-    orbEnergy: 100,
-    maxOrbEnergy: 100,
+    orbEnergy: progress.hasSporeShield ? 130 : 100,
+    maxOrbEnergy: progress.hasSporeShield ? 130 : 100,
     orbOverheated: false,
     hp: 3,
     maxHp: 3,
@@ -715,6 +913,7 @@ function activateStage(idx, carryScore = 0, overrideHint = '') {
   };
 
   platforms = st.platforms.map(p => ({ ...p }));
+  vines = (st.vines || []).map(v => ({ ...v }));
   lava = st.lava ? { ...st.lava } : null;
   collectibles = (st.collectibles || []).map(c => ({ ...c }));
   enemies = (st.enemies || []).map(e => ({ ...e }));
@@ -760,7 +959,8 @@ function triggerFireDash() {
 function handleJumpInput() {
   if (!player || screenState !== 'PLAYING') return;
 
-  if (player.grounded) {
+  if (player.grounded || player.onVine) {
+    player.onVine = false;
     player.vy = player.jumpForce;
     player.grounded = false;
     player.onIce = false;
@@ -811,8 +1011,38 @@ function isPortalUnlocked() {
   return switches.every(s => s.activated);
 }
 
-function updateSinkingPlatforms() {
+function updateMovingAndSinkingPlatforms() {
   for (const plat of platforms) {
+    if (plat.type === 'moving') {
+      const prevX = plat.x;
+      const prevY = plat.y;
+      if (plat.axis === 'x') {
+        plat.x += plat.speed * plat.dir;
+        if (plat.x > plat.originX + plat.range || plat.x < plat.originX) {
+          plat.dir *= -1;
+        }
+      } else {
+        plat.y += plat.speed * plat.dir;
+        if (plat.y > plat.originY + plat.range || plat.y < plat.originY - plat.range) {
+          plat.dir *= -1;
+        }
+      }
+      plat.dx = plat.x - prevX;
+      plat.dy = plat.y - prevY;
+
+      const playerOnTop =
+        player.grounded &&
+        player.x + player.w > plat.x + 2 &&
+        player.x < plat.x + plat.w - 2 &&
+        Math.abs((player.y + player.h) - prevY) <= 6;
+
+      if (playerOnTop) {
+        player.x += plat.dx;
+        player.y += plat.dy;
+      }
+      continue;
+    }
+
     if (plat.type !== 'sinking') continue;
     const playerOnTop =
       player.grounded &&
@@ -879,10 +1109,10 @@ function updateEnemies() {
     if (!en.alive) continue;
     en.timer++;
 
-    if (en.type === 'roller' || en.type === 'emberRoller') {
+    if (en.type === 'roller' || en.type === 'emberRoller' || en.type === 'beetleRoller') {
       en.x += en.vx;
       if (en.x <= en.minX || en.x + en.w >= en.maxX) en.vx *= -1;
-    } else if (en.type === 'hopper' || en.type === 'magmaHopper') {
+    } else if (en.type === 'hopper' || en.type === 'magmaHopper' || en.type === 'mossHopper') {
       en.vy += GRAVITY * 0.72;
       en.y += en.vy;
       if (en.vy > 0 || en.y < en.floorY) en.x += en.vx * 0.85;
@@ -893,7 +1123,7 @@ function updateEnemies() {
         en.vy = 0;
         if (en.timer % 55 === 0) en.vy = en.type === 'magmaHopper' ? -9.5 : -8.5;
       }
-    } else if (en.type === 'penguin' || en.type === 'slagSentinel') {
+    } else {
       const cycle = en.timer % 150;
       const spd = cycle > 110 ? Math.sign(en.vx) * 3.9 : en.vx;
       en.x += spd;
@@ -911,7 +1141,7 @@ function updateEnemies() {
           player.vy = -10.5;
           player.doubleJumpReady = progress.hasDoubleJump;
         }
-        const color = en.type.includes('ember') || en.type.includes('magma') || en.type.includes('slag') ? '#ff7b00' : '#5ce1e6';
+        const color = en.type.includes('ember') || en.type.includes('magma') || en.type.includes('slag') ? '#ff7b00' : (en.type.includes('beetle') || en.type.includes('moss') || en.type.includes('hornet') ? '#70e000' : '#5ce1e6');
         spawnParticles(en.x + en.w / 2, en.y + en.h / 2, color, 16);
       } else {
         damagePlayer();
@@ -930,7 +1160,7 @@ function updateFallingHazards() {
         h.y = h.originY;
         h.vy = 0;
         h.shakeTimer = 0;
-        h.respawnTimer = 250;
+        h.respawnTimer = 240;
       }
       continue;
     }
@@ -956,7 +1186,7 @@ function updateFallingHazards() {
 
       if (rectsOverlap(player, h)) {
         h.alive = false;
-        spawnParticles(h.x + h.w / 2, h.y + h.h, h.kind === 'ashRock' ? '#ff6b00' : '#caf0f8', 14);
+        spawnParticles(h.x + h.w / 2, h.y + h.h, h.kind === 'ashRock' ? '#ff6b00' : (h.kind === 'sporePod' ? '#70e000' : '#caf0f8'), 14);
         damagePlayer();
         continue;
       }
@@ -970,7 +1200,7 @@ function updateFallingHazards() {
       }
       if (hitGround) {
         h.alive = false;
-        spawnParticles(h.x + h.w / 2, h.y + h.h, h.kind === 'ashRock' ? '#ff6b00' : '#caf0f8', 12);
+        spawnParticles(h.x + h.w / 2, h.y + h.h, h.kind === 'ashRock' ? '#ff6b00' : (h.kind === 'sporePod' ? '#70e000' : '#caf0f8'), 12);
       }
     }
   }
@@ -984,7 +1214,8 @@ function updateBoss() {
   boss.timer++;
 
   const isGolgora = boss.type === 'golgora';
-  const spdMult = (boss.phase === 2 ? 1.45 : 1.0) * (isGolgora ? 1.12 : 1.0);
+  const isVexis = boss.type === 'vexis';
+  const spdMult = (boss.phase === 2 ? 1.45 : 1.0) * (isGolgora ? 1.12 : (isVexis ? 1.2 : 1.0));
 
   if (isGolgora && boss.phase === 2) {
     if (boss.telegraphTimer > 0) {
@@ -1036,12 +1267,18 @@ function updateBoss() {
     if (boss.x + boss.w >= boss.arenaMaxX - 20) { boss.x = boss.arenaMaxX - 20 - boss.w; boss.vx = -Math.abs(boss.vx); }
   }
 
-  const shootInterval = boss.phase === 2 ? 65 : 95;
+  const shootInterval = boss.phase === 2 ? 62 : 95;
   if (boss.timer % shootInterval === 0 && !boss.isLeaping) {
     const dirToPlayer = player.x < boss.x ? -1 : 1;
     if (isGolgora) {
       SFX.magmaShot();
       projectiles.push({ kind: 'magma', x: boss.x + boss.w / 2, y: boss.y + 36, w: 20, h: 20, vx: dirToPlayer * (boss.phase === 2 ? 5.6 : 4.2), vy: -3.2 });
+    } else if (isVexis) {
+      SFX.thornShot();
+      projectiles.push({ kind: 'thorn', x: boss.x + boss.w / 2, y: boss.y + 32, w: 22, h: 12, vx: dirToPlayer * (boss.phase === 2 ? 6.0 : 4.5), vy: 0 });
+      if (boss.phase === 2) {
+        projectiles.push({ kind: 'thorn', x: boss.x + boss.w / 2, y: boss.y + 18, w: 18, h: 12, vx: dirToPlayer * 3.8, vy: -5.8 });
+      }
     } else {
       SFX.icicle();
       projectiles.push({ kind: 'icicle', x: boss.x + boss.w / 2, y: boss.y + 34, w: 24, h: 10, vx: dirToPlayer * (boss.phase === 2 ? 6.2 : 4.6), vy: 0 });
@@ -1059,12 +1296,15 @@ function updateBoss() {
       player.vy = -12.5;
       player.doubleJumpReady = progress.hasDoubleJump;
       player.vx = (player.x < boss.x ? -1 : 1) * 5;
-      spawnParticles(boss.x + boss.w / 2, boss.y + 15, isGolgora ? '#ff7b00' : '#00f0ff', 22);
+      spawnParticles(boss.x + boss.w / 2, boss.y + 15, isGolgora ? '#ff7b00' : (isVexis ? '#70e000' : '#00f0ff'), 22);
       if (boss.hp <= 0) {
         boss.alive = false;
         shockwaves = [];
         player.score += 1000;
-        if (isGolgora) {
+        if (isVexis) {
+          if (!progress.pieces.includes(3)) progress.pieces.push(3);
+          progress.hasSporeShield = true;
+        } else if (isGolgora) {
           if (!progress.pieces.includes(2)) progress.pieces.push(2);
           progress.hasFireDash = true;
         } else {
@@ -1097,7 +1337,7 @@ function update() {
     lava.currentY = lava.baseY + Math.sin(Date.now() * lava.speed) * lava.amp;
   }
 
-  updateSinkingPlatforms();
+  updateMovingAndSinkingPlatforms();
 
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -1139,8 +1379,29 @@ function update() {
       player.h = player.normalH;
       player.isOrb = false;
     }
-    player.orbEnergy = Math.min(player.maxOrbEnergy, player.orbEnergy + 0.45);
+    const regen = progress.hasSporeShield ? 0.68 : 0.45;
+    player.orbEnergy = Math.min(player.maxOrbEnergy, player.orbEnergy + regen);
     if (player.orbOverheated && player.orbEnergy >= 35) player.orbOverheated = false;
+  }
+
+  // Enredaderas (Mundo 3)
+  const upKey = keys['ArrowUp'] || keys['KeyW'];
+  const downKey = keys['ArrowDown'] || keys['KeyS'];
+  let touchingVine = null;
+  for (const v of vines) {
+    if (rectsOverlap(player, v)) {
+      touchingVine = v;
+      break;
+    }
+  }
+  if (touchingVine && (upKey || downKey) && !player.isOrb) {
+    player.onVine = true;
+    player.vy = 0;
+    player.vx = 0;
+    player.x += ((touchingVine.x + touchingVine.w / 2 - player.w / 2) - player.x) * 0.25;
+  }
+  if (player.onVine && !touchingVine) {
+    player.onVine = false;
   }
 
   const moveLeft = keys['ArrowLeft'] || keys['KeyA'];
@@ -1148,7 +1409,13 @@ function update() {
   const accel = player.onIce ? player.speed * 0.45 : player.speed;
   const maxSpd = player.isOrb ? player.orbMaxSpeed : player.maxSpeed;
 
-  if (player.dashTimer <= 0) {
+  if (player.onVine) {
+    if (upKey) player.y -= 3.8;
+    if (downKey) player.y += 3.8;
+    if (moveLeft || moveRight) {
+      player.onVine = false;
+    }
+  } else if (player.dashTimer <= 0) {
     if (moveLeft) { player.vx -= accel; player.facing = -1; }
     if (moveRight) { player.vx += accel; player.facing = 1; }
     if (player.isOrb && Math.abs(player.vx) < 4.5 && (moveLeft || moveRight)) {
@@ -1180,22 +1447,24 @@ function update() {
     }
   }
 
-  if (player.dashTimer <= 0) player.vy += GRAVITY;
+  if (!player.onVine && player.dashTimer <= 0) player.vy += GRAVITY;
   player.y += player.vy;
   player.grounded = false;
   player.onIce = false;
 
-  for (const plat of platforms) {
-    if (rectsOverlap(player, plat)) {
-      if (player.vy > 0) {
-        player.y = plat.y - player.h;
-        player.vy = 0;
-        player.grounded = true;
-        player.onIce = (plat.type === 'ice');
-        player.doubleJumpReady = progress.hasDoubleJump;
-      } else if (player.vy < 0) {
-        player.y = plat.y + plat.h;
-        player.vy = 0;
+  if (!player.onVine) {
+    for (const plat of platforms) {
+      if (rectsOverlap(player, plat)) {
+        if (player.vy > 0) {
+          player.y = plat.y - player.h;
+          player.vy = 0;
+          player.grounded = true;
+          player.onIce = (plat.type === 'ice');
+          player.doubleJumpReady = progress.hasDoubleJump;
+        } else if (player.vy < 0) {
+          player.y = plat.y + plat.h;
+          player.vy = 0;
+        }
       }
     }
   }
@@ -1262,7 +1531,7 @@ function update() {
 
     if (rectsOverlap(player, pr)) {
       damagePlayer();
-      spawnParticles(pr.x, pr.y, pr.kind === 'magma' ? '#ff6b00' : '#a8f9ff', 10);
+      spawnParticles(pr.x, pr.y, pr.kind === 'magma' ? '#ff6b00' : (pr.kind === 'thorn' ? '#70e000' : '#a8f9ff'), 10);
       projectiles.splice(i, 1);
       continue;
     }
@@ -1279,7 +1548,7 @@ function update() {
   }
 }
 
-// --- DIBUJO DE A-17, AURELIA, GÓLGORA Y ONDAS SÍSMICAS ---
+// --- DIBUJO ---
 function drawPlayerA17() {
   if (player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0) return;
 
@@ -1307,11 +1576,11 @@ function drawPlayerA17() {
     const cy = player.y + player.h / 2;
     const rot = Date.now() * 0.02 * player.facing;
     ctx.save();
-    ctx.shadowColor = '#00f0ff';
+    ctx.shadowColor = progress.hasSporeShield ? '#70e000' : '#00f0ff';
     ctx.shadowBlur = 16;
-    ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
+    ctx.fillStyle = progress.hasSporeShield ? 'rgba(112, 224, 0, 0.28)' : 'rgba(0, 240, 255, 0.28)';
     ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#72efdd'; ctx.lineWidth = 2.5;
+    ctx.strokeStyle = progress.hasSporeShield ? '#ccff33' : '#72efdd'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(cx, cy, 15, rot, rot + Math.PI * 1.35); ctx.stroke();
     ctx.fillStyle = '#00f0ff';
     ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
@@ -1370,6 +1639,35 @@ function drawBoss() {
   const cx = boss.x + boss.w / 2 + jitter;
   const topY = boss.y;
   const isPhase2 = boss.phase === 2;
+
+  if (boss.type === 'vexis') {
+    // Vexis, Reina de la Maleza
+    const wave = Math.sin(Date.now() * 0.014) * 6;
+    ctx.strokeStyle = '#38b000';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(boss.x + 12, topY + 66); ctx.lineTo(boss.x - 10, topY + 86 + wave);
+    ctx.moveTo(boss.x + boss.w - 12, topY + 66); ctx.lineTo(boss.x + boss.w + 10, topY + 86 - wave);
+    ctx.stroke();
+
+    const grad = ctx.createLinearGradient(cx, topY + 14, cx, topY + 78);
+    grad.addColorStop(0, isPhase2 ? '#9ef01a' : '#38b000');
+    grad.addColorStop(1, '#1b4332');
+    ctx.fillStyle = grad;
+    drawRoundedRect(boss.x + 6, topY + 18, boss.w - 12, 58, 16);
+    ctx.fill();
+    ctx.strokeStyle = '#ccff33'; ctx.lineWidth = 2.5; ctx.stroke();
+
+    ctx.fillStyle = isPhase2 ? '#ff006e' : '#ffbe0b';
+    ctx.fillRect(cx - 20, topY + 42, 12, 8);
+    ctx.fillRect(cx + 8, topY + 42, 12, 8);
+
+    ctx.shadowColor = '#70e000'; ctx.shadowBlur = 16;
+    ctx.fillStyle = '#ccff33';
+    ctx.beginPath(); ctx.arc(cx, topY + 12, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
 
   if (boss.type === 'golgora') {
     if (boss.telegraphTimer > 0) {
@@ -1502,31 +1800,32 @@ function drawEnemies() {
   for (const en of enemies) {
     if (!en.alive) continue;
     ctx.save();
-    if (en.type === 'roller' || en.type === 'emberRoller') {
-      const isEmber = en.type === 'emberRoller';
+    if (en.type === 'roller' || en.type === 'emberRoller' || en.type === 'beetleRoller') {
+      const color = en.type === 'emberRoller' ? '#ff6b00' : (en.type === 'beetleRoller' ? '#70e000' : '#56cfe1');
       ctx.translate(en.x + en.w / 2, en.y + en.h / 2);
       ctx.rotate(Date.now() * 0.008 * Math.sign(en.vx));
-      ctx.fillStyle = isEmber ? '#ff6b00' : '#56cfe1';
+      ctx.fillStyle = color;
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
         const ang = (i * Math.PI) / 3;
         i === 0 ? ctx.moveTo(Math.cos(ang) * 16, Math.sin(ang) * 16) : ctx.lineTo(Math.cos(ang) * 16, Math.sin(ang) * 16);
       }
       ctx.closePath(); ctx.fill();
-      ctx.fillStyle = isEmber ? '#fff3b0' : '#ffffff';
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
-    } else if (en.type === 'hopper' || en.type === 'magmaHopper') {
-      const isMagma = en.type === 'magmaHopper';
+    } else if (en.type === 'hopper' || en.type === 'magmaHopper' || en.type === 'mossHopper') {
+      const color = en.type === 'magmaHopper' ? '#ff5400' : (en.type === 'mossHopper' ? '#38b000' : '#caf0f8');
       const cx = en.x + en.w / 2, cy = en.y + en.h / 2;
-      ctx.fillStyle = isMagma ? '#ff5400' : '#caf0f8';
+      ctx.fillStyle = color;
       ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#071124';
       ctx.fillRect(cx - 6, cy - 3, 4, 4); ctx.fillRect(cx + 2, cy - 3, 4, 4);
     } else {
       const isSlag = en.type === 'slagSentinel';
-      ctx.fillStyle = isSlag ? '#3d1c14' : '#1e293b';
+      const isHornet = en.type === 'hornetDrone';
+      ctx.fillStyle = isSlag ? '#3d1c14' : (isHornet ? '#1b4332' : '#1e293b');
       drawRoundedRect(en.x + 3, en.y + 4, en.w - 6, en.h - 6, 6); ctx.fill();
-      ctx.fillStyle = (en.timer % 150) > 110 ? '#ff4d6d' : (isSlag ? '#ff9e00' : '#00f0ff');
+      ctx.fillStyle = (en.timer % 150) > 110 ? '#ff4d6d' : (isSlag ? '#ff9e00' : (isHornet ? '#ccff33' : '#00f0ff'));
       ctx.fillRect(en.x + 8, en.y + 10, en.w - 16, 6);
     }
     ctx.restore();
@@ -1544,6 +1843,11 @@ function drawFallingHazards() {
       ctx.strokeStyle = '#ff6b00';
       ctx.lineWidth = 2;
       drawRoundedRect(0, 0, h.w, h.h, 6); ctx.fill(); ctx.stroke();
+    } else if (h.kind === 'sporePod') {
+      ctx.fillStyle = '#38b000';
+      ctx.strokeStyle = '#ccff33';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(h.w / 2, h.h / 2, h.w / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     } else {
       const grad = ctx.createLinearGradient(0, 0, 0, h.h);
       grad.addColorStop(0, '#48cae4'); grad.addColorStop(1, '#caf0f8');
@@ -1559,12 +1863,16 @@ function draw() {
   if (screenState === 'WORLD_SELECT') return drawWorldSelectScreen();
   if (screenState === 'STAGE_CARD') return drawStageCardScreen();
 
-  const isVulkar = STAGES[currentStageIdx].world === 2;
+  const wNum = STAGES[currentStageIdx].world;
   const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  if (isVulkar) {
+  if (wNum === 2) {
     skyGrad.addColorStop(0, '#16080a');
     skyGrad.addColorStop(0.55, '#3b1214');
     skyGrad.addColorStop(1, '#6e1d14');
+  } else if (wNum === 3) {
+    skyGrad.addColorStop(0, '#071c15');
+    skyGrad.addColorStop(0.55, '#123828');
+    skyGrad.addColorStop(1, '#1e563b');
   } else {
     skyGrad.addColorStop(0, '#071124');
     skyGrad.addColorStop(0.6, '#102847');
@@ -1581,8 +1889,21 @@ function draw() {
   ctx.translate(-cameraX + quakeOffset, quakeOffset * 0.5);
 
   for (const s of stars) {
-    ctx.fillStyle = isVulkar ? `rgba(255, 160, 90, ${s.alpha * 0.65})` : `rgba(220, 245, 255, ${s.alpha})`;
+    ctx.fillStyle = wNum === 2 ? `rgba(255, 160, 90, ${s.alpha * 0.65})` : (wNum === 3 ? `rgba(180, 255, 140, ${s.alpha * 0.6})` : `rgba(220, 245, 255, ${s.alpha})`);
     ctx.fillRect(s.x + cameraX * 0.3, s.y, s.size, s.size);
+  }
+
+  // Enredaderas
+  for (const v of vines) {
+    ctx.fillStyle = '#2d6a4f';
+    ctx.fillRect(v.x + 6, v.y, 8, v.h);
+    ctx.fillStyle = '#70e000';
+    for (let ly = v.y + 12; ly < v.y + v.h - 10; ly += 26) {
+      ctx.beginPath();
+      ctx.ellipse(v.x + 4, ly, 7, 4, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(v.x + 16, ly + 10, 7, 4, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   for (const plat of platforms) {
@@ -1591,7 +1912,16 @@ function draw() {
       ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
       continue;
     }
-    if (plat.type === 'basalt') {
+    if (plat.type === 'moss') {
+      ctx.fillStyle = '#2b2118'; ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.fillStyle = '#38b000'; ctx.fillRect(plat.x, plat.y, plat.w, 10);
+    } else if (plat.type === 'wood') {
+      ctx.fillStyle = '#6f4518'; ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.strokeStyle = '#bc8a5f'; ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
+    } else if (plat.type === 'moving') {
+      ctx.fillStyle = '#4f772d'; ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.fillStyle = '#ccff33'; ctx.fillRect(plat.x, plat.y, plat.w, 5);
+    } else if (plat.type === 'basalt') {
       ctx.fillStyle = '#26181a'; ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
       ctx.fillStyle = '#ff6b00'; ctx.fillRect(plat.x, plat.y, plat.w, 7);
     } else if (plat.type === 'obsidian') {
@@ -1639,7 +1969,7 @@ function draw() {
   drawShockwaves();
 
   for (const pr of projectiles) {
-    ctx.fillStyle = pr.kind === 'magma' ? '#ff6b00' : '#caf0f8';
+    ctx.fillStyle = pr.kind === 'magma' ? '#ff6b00' : (pr.kind === 'thorn' ? '#70e000' : '#caf0f8');
     ctx.beginPath();
     ctx.arc(pr.x + pr.w / 2, pr.y + pr.h / 2, pr.w / 2, 0, Math.PI * 2);
     ctx.fill();
@@ -1672,11 +2002,11 @@ function drawTitleScreen() {
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#00f0ff'; ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('PLATAFORMAS DE ACCIÓN 2D  •  MUNDOS 1 Y 2 ACTIVOS', canvas.width / 2, 110);
+  ctx.fillText('PLATAFORMAS DE ACCIÓN 2D  •  MUNDOS 1, 2 Y 3 ACTIVOS', canvas.width / 2, 110);
   ctx.fillStyle = '#ffffff'; ctx.font = 'bold 44px sans-serif';
   ctx.fillText('HOPE: CAMINO A ANDRÓMEDA', canvas.width / 2, 175);
   ctx.fillStyle = '#bae6fd'; ctx.font = '15px sans-serif';
-  ctx.fillText('Recupera las piezas del cañón HOPE en Planeta Crion y Planeta Vulkar.', canvas.width / 2, 225);
+  ctx.fillText('Recupera las piezas del cañón HOPE en Crion, Vulkar y Silvana.', canvas.width / 2, 225);
 
   ctx.fillStyle = 'rgba(0, 240, 255, 0.14)'; ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 2;
   drawRoundedRect(canvas.width / 2 - 190, 275, 380, 48, 8); ctx.fill(); ctx.stroke();
@@ -1684,9 +2014,9 @@ function drawTitleScreen() {
   ctx.fillText('PRESIONA [ ENTER ] PARA INICIAR', canvas.width / 2, 305);
 
   ctx.fillStyle = '#ffd166'; ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('Presiona [ M ] para abrir el Selector de Mundos (Crion / Vulkar)', canvas.width / 2, 355);
+  ctx.fillText('Presiona [ M ] para abrir el Selector de Mundos', canvas.width / 2, 355);
   ctx.fillStyle = '#7dd3fc'; ctx.font = '13px sans-serif';
-  ctx.fillText(`Piezas: ${progress.pieces.length} / 5   |   Alas: ${progress.hasDoubleJump ? 'OK' : 'NO'}   |   Dash Ígneo: ${progress.hasFireDash ? 'OK' : 'NO'}`, canvas.width / 2, 420);
+  ctx.fillText(`Piezas: ${progress.pieces.length} / 5   |   Alas: ${progress.hasDoubleJump ? 'OK' : 'NO'}   |   Dash: ${progress.hasFireDash ? 'OK' : 'NO'}   |   Escudo: ${progress.hasSporeShield ? 'OK' : 'NO'}`, canvas.width / 2, 420);
   ctx.textAlign = 'left';
 }
 
@@ -1696,7 +2026,7 @@ function drawWorldSelectScreen() {
   ctx.fillStyle = '#00f0ff'; ctx.font = 'bold 28px sans-serif';
   ctx.fillText('SELECTOR DE MUNDOS — ANDRÓMEDA', canvas.width / 2, 68);
   ctx.fillStyle = '#94a3b8'; ctx.font = '13px sans-serif';
-  ctx.fillText('[ ◀ / ▶ ] Elegir mundo   |   [ ENTER ] Entrar   |   [ 1-4 ] Crion   |   [ 5-8 ] Vulkar', canvas.width / 2, 98);
+  ctx.fillText('[ ◀ / ▶ ] Elegir mundo   |   [ ENTER ] Entrar   |   [1-4] Crion   [5-8] Vulkar   [9 0 - =] Silvana', canvas.width / 2, 98);
 
   const cardW = 166, gap = 16;
   const totalW = WORLDS_INFO.length * cardW + (WORLDS_INFO.length - 1) * gap;
@@ -1724,8 +2054,8 @@ function drawWorldSelectScreen() {
     }
   });
 
-  ctx.fillStyle = '#e2e8f0'; ctx.font = '13.5px sans-serif';
-  ctx.fillText('Crion: [1] 1-1  [2] 1-2  [3] 1-3  [4] Aurelia     |     Vulkar: [5] 2-1  [6] 2-2  [7] 2-3  [8] Gólgora', canvas.width / 2, 425);
+  ctx.fillStyle = '#e2e8f0'; ctx.font = '12.5px sans-serif';
+  ctx.fillText('Crion: [1]-[4]    |    Vulkar: [5]-[8]    |    Silvana: [9] 3-1  [0] 3-2  [-] 3-3  [=] Vexis', canvas.width / 2, 425);
   ctx.fillStyle = '#7dd3fc'; ctx.font = '13px sans-serif';
   ctx.fillText('Presiona [ M ] o [ ESC ] para volver al inicio', canvas.width / 2, 468);
   ctx.textAlign = 'left';
@@ -1733,12 +2063,13 @@ function drawWorldSelectScreen() {
 
 function drawStageCardScreen() {
   const st = STAGES[currentStageIdx];
+  const accent = st.world === 2 ? '#ff6b00' : (st.world === 3 ? '#70e000' : '#00f0ff');
   ctx.fillStyle = '#071124'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = st.world === 2 ? '#ff6b00' : '#00f0ff'; ctx.lineWidth = 2;
+  ctx.strokeStyle = accent; ctx.lineWidth = 2;
   ctx.strokeRect(140, 140, canvas.width - 280, 260);
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = st.world === 2 ? '#ff9e00' : '#00f0ff'; ctx.font = 'bold 14px sans-serif';
+  ctx.fillStyle = accent; ctx.font = 'bold 14px sans-serif';
   ctx.fillText(st.worldLabel, canvas.width / 2, 190);
   ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px sans-serif';
   ctx.fillText(st.name, canvas.width / 2, 240);
@@ -1752,8 +2083,8 @@ function drawStageCardScreen() {
 function drawHUD() {
   const st = STAGES[currentStageIdx];
   ctx.fillStyle = 'rgba(7, 15, 30, 0.78)';
-  ctx.fillRect(14, 14, 305, 114);
-  ctx.strokeStyle = '#1e3a5f'; ctx.strokeRect(14, 14, 305, 114);
+  ctx.fillRect(14, 14, 315, 114);
+  ctx.strokeStyle = '#1e3a5f'; ctx.strokeRect(14, 14, 315, 114);
 
   ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px sans-serif';
   ctx.fillText(`A-17  |  ${st.name}`, 26, 34);
@@ -1767,7 +2098,7 @@ function drawHUD() {
 
   ctx.fillStyle = '#94a3b8'; ctx.fillText('ORBE:', 26, 76);
   ctx.fillStyle = '#1e293b'; ctx.fillRect(88, 66, 150, 10);
-  ctx.fillStyle = player.orbOverheated ? '#ff4d6d' : '#00f0ff';
+  ctx.fillStyle = player.orbOverheated ? '#ff4d6d' : (progress.hasSporeShield ? '#70e000' : '#00f0ff');
   ctx.fillRect(88, 66, (player.orbEnergy / player.maxOrbEnergy) * 150, 10);
 
   ctx.fillStyle = '#94a3b8'; ctx.fillText('ALAS:', 26, 97);
@@ -1781,12 +2112,12 @@ function drawHUD() {
   if (switches.length > 0) {
     const activeCount = switches.filter(s => s.activated).length;
     ctx.fillStyle = 'rgba(7, 15, 30, 0.78)';
-    ctx.fillRect(334, 14, 220, 34);
+    ctx.fillRect(342, 14, 220, 34);
     ctx.strokeStyle = activeCount === switches.length ? '#00f5d4' : '#ffd166';
-    ctx.strokeRect(334, 14, 220, 34);
+    ctx.strokeRect(342, 14, 220, 34);
     ctx.fillStyle = activeCount === switches.length ? '#00f5d4' : '#ffd166';
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(`INTERRUPTORES: ${activeCount} / ${switches.length}`, 348, 36);
+    ctx.fillText(`INTERRUPTORES: ${activeCount} / ${switches.length}`, 356, 36);
   }
 
   const totalStars = collectibles.filter(c => c.type === 'star').length;
@@ -1807,20 +2138,21 @@ function drawHUD() {
     ctx.fillStyle = '#e0fbfc'; ctx.font = 'bold 13px sans-serif';
     const bossTitle = boss.type === 'golgora'
       ? (boss.phase === 2 ? 'GÓLGORA (FASE 2: SALTOS SÍSMICOS)' : 'SUBJEFE: GÓLGORA, TITÁN DE ESCORIA')
-      : 'SUBJEFE: AURELIA, REINA DEL FRÍO';
+      : (boss.type === 'vexis' ? 'SUBJEFE: VEXIS, REINA DE LA MALEZA' : 'SUBJEFE: AURELIA, REINA DEL FRÍO');
     ctx.fillText(bossTitle, bx, 31);
     ctx.fillStyle = '#1e293b'; ctx.fillRect(bx, 38, bw, 12);
-    ctx.fillStyle = boss.type === 'golgora' ? (boss.phase === 2 ? '#ff0055' : '#ff6b00') : (boss.phase === 2 ? '#b5179e' : '#3a86ff');
+    ctx.fillStyle = boss.type === 'golgora' ? (boss.phase === 2 ? '#ff0055' : '#ff6b00') : (boss.type === 'vexis' ? (boss.phase === 2 ? '#ff006e' : '#70e000') : (boss.phase === 2 ? '#b5179e' : '#3a86ff'));
     ctx.fillRect(bx, 38, (boss.hp / boss.maxHp) * bw, 12);
   }
 
   if (messageTimer > 0 && screenState === 'PLAYING') {
     const text = customHint || st.hint;
+    const accent = st.world === 2 ? '#ff9e00' : (st.world === 3 ? '#70e000' : '#00f0ff');
     ctx.fillStyle = 'rgba(7, 15, 30, 0.82)';
     ctx.fillRect(170, 134, 620, 36);
-    ctx.strokeStyle = st.world === 2 ? '#ff9e00' : '#00f0ff';
+    ctx.strokeStyle = accent;
     ctx.strokeRect(170, 134, 620, 36);
-    ctx.fillStyle = st.world === 2 ? '#ffbe0b' : '#00f0ff';
+    ctx.fillStyle = accent;
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(text, canvas.width / 2, 157);
@@ -1834,10 +2166,17 @@ function drawHUD() {
 
     if (screenState === 'VICTORY') {
       const isVulkarBoss = boss && boss.type === 'golgora';
-      ctx.fillStyle = '#ffd166'; ctx.font = 'bold 32px sans-serif';
-      ctx.fillText(isVulkarBoss ? '¡PIEZA 2 OBTENIDA: NÚCLEO DE VULKAR!' : '¡PIEZA 1 OBTENIDA: CRISTAL SOLAR DEL ALBA!', canvas.width / 2, 205);
+      const isSilvanaBoss = boss && boss.type === 'vexis';
+      ctx.fillStyle = '#ffd166'; ctx.font = 'bold 30px sans-serif';
+      ctx.fillText(
+        isSilvanaBoss ? '¡PIEZA 3 OBTENIDA: SEMILLA ESTELAR DE SILVANA!' : (isVulkarBoss ? '¡PIEZA 2 OBTENIDA: NÚCLEO DE VULKAR!' : '¡PIEZA 1 OBTENIDA: CRISTAL SOLAR DEL ALBA!'),
+        canvas.width / 2, 205
+      );
       ctx.fillStyle = '#00f5d4'; ctx.font = 'bold 19px sans-serif';
-      ctx.fillText(isVulkarBoss ? 'Power-up desbloqueado: DASH ÍGNEO [F]' : 'Power-up desbloqueado: SALTO DOBLE (Alas de luz)', canvas.width / 2, 248);
+      ctx.fillText(
+        isSilvanaBoss ? 'Power-up desbloqueado: ESCUDO DE ESPORAS (+Orbe/Recarga)' : (isVulkarBoss ? 'Power-up desbloqueado: DASH ÍGNEO [F]' : 'Power-up desbloqueado: SALTO DOBLE (Alas de luz)'),
+        canvas.width / 2, 248
+      );
       ctx.fillStyle = '#ffffff'; ctx.font = '16px sans-serif';
       ctx.fillText('Presiona [ C ] para continuar o [ M ] para Selector de Mundos', canvas.width / 2, 302);
     } else {
